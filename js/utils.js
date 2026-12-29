@@ -8,6 +8,13 @@ export const TEXT_COLORS = [
     '#ffebcc', '#ffffcc', '#cce8cc', '#cce0f5', '#ebd6ff'
 ];
 
+/** Nome de cada cor de texto (title e leitor de tela) */
+export const TEXT_COLOR_NAMES = {
+    'initial': 'Cor padrão', '#000000': 'Preto', '#e60000': 'Vermelho', '#ff9900': 'Laranja', '#ffff00': 'Amarelo',
+    '#008a00': 'Verde', '#0066cc': 'Azul', '#9933ff': 'Roxo', '#ffffff': 'Branco', '#facccc': 'Rosa claro',
+    '#ffebcc': 'Laranja claro', '#ffffcc': 'Amarelo claro', '#cce8cc': 'Verde claro', '#cce0f5': 'Azul claro', '#ebd6ff': 'Lilás'
+};
+
 /**
  * Colunas padrão para novos usuários
  */
@@ -33,10 +40,11 @@ export function generateColorPaletteHTML(actionFunctionName) {
             ? `onmousedown="event.preventDefault(); ${actionFunctionName}(this, 'foreColor', '${color}')"`
             : `onmousedown="event.preventDefault(); ${actionFunctionName}('foreColor', '${color}')"`;
 
+        const name = `Cor do texto: ${TEXT_COLOR_NAMES[color] || color}`;
         if (color === 'initial') {
-            html += `<div class="text-color-option" style="background:linear-gradient(to bottom right, #000 49%, #FFF 51%);" title="Cor Padrão" ${action}></div>`;
+            html += `<div class="text-color-option" style="background:linear-gradient(to bottom right, #000 49%, #FFF 51%);" title="${name}" ${action}></div>`;
         } else {
-            html += `<div class="text-color-option" style="background-color:${color};" ${action}></div>`;
+            html += `<div class="text-color-option" style="background-color:${color};" title="${name}" ${action}></div>`;
         }
     });
 
@@ -53,6 +61,7 @@ export function toggleCollapsible(contentId) {
     const header = content.previousElementSibling;
     content.classList.toggle('show');
     header.classList.toggle('open');
+    header.setAttribute('aria-expanded', content.classList.contains('show') ? 'true' : 'false');
 }
 
 /**

@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="css/modal.css" />
     <link rel="stylesheet" href="css/dashboard.css" />
     <link rel="stylesheet" href="css/custom-theme.css" />
+    <link rel="stylesheet" href="css/a11y.css" />
     <link rel="stylesheet" href="css/responsive.css" />
 </head>
 <body>
@@ -50,6 +51,9 @@
     <!-- ========== CONTEÚDO DO APP (oculto até autenticar) ========== -->
     <div id="appContent" style="display: none;">
 
+    <a href="#columnsContainer" class="skip-link">Pular para as notas</a>
+    <p id="cardKeyboardHelp" class="sr-only">Enter abre a nota. Setas para cima e para baixo navegam na coluna, para os lados vão para a coluna vizinha. Alt com seta para a esquerda ou para a direita move a nota de coluna. Delete exclui.</p>
+
     <!-- Pull to refresh indicator -->
     <div id="pullRefreshIndicator" class="pull-refresh-indicator">
         <span class="pull-refresh-spinner"></span>
@@ -65,7 +69,7 @@
                 <button class="btn-icon" id="redoBtn" type="button" title="Refazer (Ctrl+Y)" aria-label="Refazer (Ctrl+Y)" disabled>↷</button>
             </div>
             <div class="theme-toggle-group">
-                <select id="themeSelector">
+                <select id="themeSelector" aria-label="Tema de cores">
                     <option value="">Tema Padrão</option>
                     <option value="theme-blue">Tema Azul</option>
                     <option value="theme-green">Tema Verde</option>
@@ -85,7 +89,7 @@
 
     <!-- ========== MOBILE: Ações rápidas + Collapsibles ========== -->
     <div class="mobile-only">
-        <div class="mobile-actions">
+        <div class="mobile-actions" role="toolbar" aria-label="Ações rápidas">
             <button onclick="openFriendsModal()" title="Amigos">👥</button>
             <button onclick="openAnalysisPanel()" title="Acessar Análises">📊</button>
             <button onclick="openDashboard()" title="Produtividade">📈</button>
@@ -144,7 +148,7 @@
     </div>
 
     <!-- ========== COLUNAS KANBAN ========== -->
-    <div class="columns-container" id="columnsContainer"></div>
+    <main class="columns-container" id="columnsContainer" tabindex="-1" aria-label="Quadro de notas"></main>
 
     <!-- ========== MODAL: Criar/Editar Nota ========== -->
     <div class="modal" id="noteModal">
@@ -155,7 +159,7 @@
             </div>
             <div class="modal-body">
                 <!-- Toolbar de formatação -->
-                <div class="formatting-toolbar">
+                <div class="formatting-toolbar" role="toolbar" aria-label="Formatação do texto">
                     <div class="toolbar-group">
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('bold')" title="Negrito" type="button"><strong>B</strong></button>
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('italic')" title="Itálico" type="button"><em>I</em></button>
@@ -163,7 +167,7 @@
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('strikeThrough')" title="Riscado" type="button"><s>S</s></button>
                     </div>
                     <div class="toolbar-group">
-                        <select class="toolbar-select" onchange="changeTextSize(this.value); this.value='';">
+                        <select class="toolbar-select" onchange="changeTextSize(this.value); this.value='';" aria-label="Tamanho do texto">
                             <option value="">Tamanho</option>
                             <option value="12px">12px</option>
                             <option value="14px">14px</option>
@@ -172,7 +176,7 @@
                             <option value="20px">20px</option>
                             <option value="24px">24px</option>
                         </select>
-                        <select class="toolbar-select" onchange="formatText('fontName', this.value)">
+                        <select class="toolbar-select" onchange="formatText('fontName', this.value)" aria-label="Fonte">
                             <option value="">Fonte</option>
                             <option value="Arial">Arial</option>
                             <option value="Times New Roman">Times</option>
@@ -202,8 +206,8 @@
                     </div>
                 </div>
 
-                <input id="modalTitleInput" placeholder="Título da nota..." required type="text" />
-                <div class="rich-editor" contenteditable="true" id="modalContentEditor"></div>
+                <input id="modalTitleInput" placeholder="Título da nota..." required type="text" aria-label="Título da nota" />
+                <div class="rich-editor" contenteditable="true" id="modalContentEditor" role="textbox" aria-multiline="true" aria-label="Conteúdo da nota"></div>
                 <input id="modalGroupInput" placeholder="Grupo (opcional)" type="text" aria-label="Grupo" />
 
                 <!-- Tags -->
@@ -215,7 +219,7 @@
                 </div>
 
                 <!-- Status (coluna) -->
-                <select id="modalStatusSelect" class="form-select"></select>
+                <select id="modalStatusSelect" class="form-select" aria-label="Coluna da nota"></select>
 
                 <!-- Lembrete -->
                 <div class="reminder-section">
@@ -223,13 +227,13 @@
                         <input type="checkbox" id="reminderToggle" onchange="toggleReminderInput(this.checked)" />
                         🔔 Lembrete
                     </label>
-                    <input type="datetime-local" id="reminderDatetime" class="reminder-datetime" style="display:none;" />
+                    <input type="datetime-local" id="reminderDatetime" class="reminder-datetime" style="display:none;" aria-label="Data e hora do lembrete" />
                 </div>
 
                 <!-- Paleta de cores da nota -->
                 <div class="note-color-section">
                     <label class="section-label">Cor da Nota</label>
-                    <div class="color-palette">
+                    <div class="color-palette" role="group" aria-label="Cor da nota">
                         <div class="color-option" data-color="blue" onclick="selectNoteColor('blue')" style="background:#3b82f6;" title="Azul"></div>
                         <div class="color-option" data-color="green" onclick="selectNoteColor('green')" style="background:#10b981;" title="Verde"></div>
                         <div class="color-option" data-color="red" onclick="selectNoteColor('red')" style="background:#ef4444;" title="Vermelho"></div>
@@ -336,7 +340,7 @@
                 <button class="close-modal" onclick="closeAnalysisEditModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <input id="analysisTitleInput" placeholder="Título da Análise..." required type="text" />
+                <input id="analysisTitleInput" placeholder="Título da Análise..." required type="text" aria-label="Título da análise" />
                 <div id="analysisBlocksContainer"></div>
                 <div class="analysis-add-block">
                     <button class="secondary" onclick="addAnalysisBlock()">➕ Adicionar Novo Bloco</button>
@@ -388,7 +392,7 @@
             </div>
             <div class="modal-body">
                 <input type="hidden" id="sideNoteBlockId" />
-                <textarea id="sideNoteTextarea" placeholder="Digite sua anotação aqui..."></textarea>
+                <textarea id="sideNoteTextarea" placeholder="Digite sua anotação aqui..." aria-label="Anotação do bloco"></textarea>
                 <div class="modal-actions">
                     <button class="danger" onclick="deleteSideNote()" type="button">Excluir</button>
                     <button class="success" onclick="saveSideNote()" type="button">Salvar Anotação</button>
@@ -439,7 +443,7 @@
                 <button class="close-modal" onclick="closeColumnModal()" type="button">&times;</button>
             </div>
             <div class="modal-body">
-                <input id="columnTitleInput" placeholder="Nome da coluna..." type="text" />
+                <input id="columnTitleInput" placeholder="Nome da coluna..." type="text" aria-label="Nome da coluna" />
                 <label class="checkbox-label">
                     <input type="checkbox" id="columnIsDone" />
                     Coluna de conclusão (conta como concluída nas estatísticas)
@@ -501,7 +505,7 @@
                 <div class="friend-search-section">
                     <label class="section-label">Enviar solicitação</label>
                     <div class="friend-search-row">
-                        <input type="email" id="friendSearchInput" placeholder="Email do usuário..." />
+                        <input type="email" id="friendSearchInput" placeholder="Email do usuário..." aria-label="Email do usuário" />
                         <button class="success" onclick="searchFriend()">Buscar</button>
                     </div>
                     <div id="friendSearchResults"></div>

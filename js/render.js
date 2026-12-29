@@ -7,6 +7,7 @@ import { showToast } from './utils.js';
 import { filterNotes, sortNotes, noteSearchText, SORT_OPTIONS } from './lib/search.js';
 import { renderTagList, renderTagFilterBars, clearTagFilter } from './tags-ui.js';
 import { recordNoteMoved } from './undo.js';
+import { announce } from './a11y.js';
 
 const SORT_STORAGE_KEY = 'notesSort';
 
@@ -170,6 +171,12 @@ export function createNoteCard(note) {
     card.dataset.id = note.id;
     card.dataset.color = note.color;
 
+    // Teclado e leitor de tela: card focável, Enter abre, setas navegam (setupCardKeyboard)
+    card.tabIndex = 0;
+    card.setAttribute('role', 'article');
+    card.setAttribute('aria-label', [note.title, isDone ? 'concluída' : '', note.isShared ? 'compartilhada' : ''].filter(Boolean).join(', '));
+    card.setAttribute('aria-describedby', 'cardKeyboardHelp');
+
     // Notas compartilhadas não podem ser arrastadas pelo destinatário
     if (note.isShared) {
         card.draggable = false;
@@ -290,7 +297,10 @@ export function renderColumns() {
     // Atualizar contadores
     columnIds.forEach(id => {
         const countEl = document.getElementById(`count-${id}`);
-        if (countEl) countEl.textContent = counts[id] || 0;
+        if (countEl) {
+            countEl.textContent = counts[id] || 0;
+            countEl.setAttribute('aria-label', `${counts[id] || 0} nota(s)`);
+        }
     });
 
     // Resumo do filtro (lido por leitores de tela) e botão de limpar
@@ -330,6 +340,8 @@ export function setupColumns() {
         const columnEl = document.createElement('div');
         columnEl.className = 'column';
         columnEl.id = `column-${col.id}`;
+        columnEl.setAttribute('role', 'region');
+        columnEl.setAttribute('aria-labelledby', `column-title-${col.id}`);
         columnEl.ondragover = (e) => {
             e.preventDefault();
             const target = e.target.closest('.column');
@@ -363,10 +375,10 @@ export function setupColumns() {
 
         columnEl.innerHTML = `
             <div class="column-header">
-                <span class="column-title">${col.title}</span>
+                <span class="column-title" id="column-title-${col.id}">${col.title}</span>
                 <div class="column-header-actions">
                     <button class="column-edit-btn" onclick="openColumnModal('${col.id}')" title="Editar coluna">⚙️</button>
-                    <span class="column-count" id="count-${col.id}">0</span>
+                    <span class="column-count" id="count-${col.id}" aria-label="0 notas">0</span>
                 </div>
             </div>
         `;
@@ -379,4 +391,99 @@ export function setupColumns() {
     addColBtn.innerHTML = '<span class="add-column-label">＋ Nova Coluna</span>';
     addColBtn.onclick = () => window.openColumnModal();
     container.appendChild(addColBtn);
+}
+
+/* =========================================
+   Teclado nos cards (alternativa ao arrastar e soltar)
+   Enter/Espaço abre · ↑/↓ navega na coluna · ←/→ vai para a coluna vizinha ·
+   Alt+←/→ move a nota de coluna · Delete exclui
+   ========================================= */
+
+function columnElements() {
+    return [...document.querySelectorAll('#columnsContainer .column:not(.add-column-btn)')];
+}
+
+function focusCard(noteId) {
+    const card = document.querySelector(`.note-card[data-id="${CSS.escape(noteId)}"]`);
+    if (card) card.focus();
+    return !!card;
+}
+
+function focusSiblingCard(card, step) {
+    const cards = [...card.parentElement.querySelectorAll(':scope > .note-card')];
+    const next = cards[cards.indexOf(card) + step];
+    if (next) next.focus();
+}
+
+function focusAdjacentColumn(card, step) {
+    const columns = columnElements();
+    const column = card.closest('.column');
+    const position = [...column.querySelectorAll(':scope > .note-card')].indexOf(card);
+    for (let i = columns.indexOf(column) + step; i >= 0 && i < columns.length; i += step) {
+        const cards = columns[i].querySelectorAll(':scope > .note-card');
+        if (cards.length) {
+            cards[Math.min(position, cards.length - 1)].focus();
+            return;
+        }
+    }
+}
+
+function moveNoteByKeyboard(noteId, step) {
+    const note = state.notes.find(n => n.id === noteId);
+    if (!note) return;
+    if (note.isShared) {
+        showToast('Notas compartilhadas não podem ser movidas.', 'warning');
+        return;
+    }
+    const columns = [...state.columns].filter(c => c.id !== 'compartilhadas').sort((a, b) => a.position - b.position);
+    const target = columns[columns.findIndex(c => c.id === note.status) + step];
+    if (!target) {
+        announce(step > 0 ? 'A nota já está na última coluna.' : 'A nota já está na primeira coluna.');
+        return;
+    }
+    const fromStatus = note.status;
+    note.status = target.id;
+    saveNotes();
+    upsertNote(note);
+    recordNoteMoved(note, fromStatus, target.id);
+    renderColumns();
+    focusCard(noteId);
+    announce(`Nota "${note.title}" movida para ${target.title}.`);
+}
+
+export function setupCardKeyboard() {
+    const container = document.getElementById('columnsContainer');
+    container.addEventListener('keydown', async (e) => {
+        const card = e.target;
+        if (!(card instanceof Element) || !card.matches('.note-card')) return;
+        const id = card.dataset.id;
+        switch (e.key) {
+            case 'Enter':
+            case ' ':
+                e.preventDefault();
+                window.viewNote(id);
+                break;
+            case 'ArrowDown':
+            case 'ArrowUp':
+                e.preventDefault();
+                focusSiblingCard(card, e.key === 'ArrowDown' ? 1 : -1);
+                break;
+            case 'ArrowLeft':
+            case 'ArrowRight': {
+                e.preventDefault();
+                const step = e.key === 'ArrowRight' ? 1 : -1;
+                if (e.altKey) moveNoteByKeyboard(id, step);
+                else focusAdjacentColumn(card, step);
+                break;
+            }
+            case 'Delete': {
+                e.preventDefault();
+                const neighbor = card.nextElementSibling?.matches('.note-card') ? card.nextElementSibling : card.previousElementSibling;
+                const neighborId = neighbor?.matches('.note-card') ? neighbor.dataset.id : null;
+                await window.deleteNote(id);
+                if (!document.contains(card) && neighborId) focusCard(neighborId);
+                break;
+            }
+        }
+    });
 }

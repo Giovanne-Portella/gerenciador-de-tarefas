@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="css/variables.css" />
     <link rel="stylesheet" href="css/docs.css" />
     <link rel="stylesheet" href="css/custom-theme.css" />
+    <link rel="stylesheet" href="css/a11y.css" />
 </head>
 <body>
 
@@ -44,14 +45,14 @@
             <div class="doc-header-left">
                 <a href="index.html" class="doc-back-btn" title="Voltar para Notas">←</a>
                 <button class="doc-sidebar-toggle" onclick="toggleSidebar()" title="Meus Documentos">☰</button>
-                <input type="text" class="doc-title-input" id="currentDocTitle" value="Sem título" placeholder="Título do documento..." />
+                <input type="text" class="doc-title-input" id="currentDocTitle" value="Sem título" placeholder="Título do documento..." aria-label="Título do documento" />
             </div>
             <div class="doc-header-right">
                 <span class="doc-save-status" id="saveStatus">Salvo</span>
                 <button class="doc-tool-btn" onclick="toggleTOC()" title="Sumário">📑</button>
                 <button class="doc-tool-btn" onclick="openShareModal()" title="Compartilhar">🤝</button>
                 <button class="doc-tool-btn" onclick="manualSave()" title="Salvar (Ctrl+S)">💾</button>
-                <select id="themeSelector" class="doc-theme-select">
+                <select id="themeSelector" class="doc-theme-select" aria-label="Tema de cores">
                     <option value="">Tema Padrão</option>
                     <option value="theme-blue">Azul</option>
                     <option value="theme-green">Verde</option>
@@ -84,10 +85,10 @@
         <!-- ========== MAIN: Editor ========== -->
         <main class="doc-main">
             <!-- Toolbar de Formatação -->
-            <div class="doc-toolbar" id="docToolbar">
+            <div class="doc-toolbar" id="docToolbar" role="toolbar" aria-label="Formatação do documento">
                 <div class="doc-toolbar-row">
                     <div class="doc-toolbar-group">
-                        <select class="doc-toolbar-select" id="headingSelect" onchange="applyHeading(this.value); this.value='';">
+                        <select class="doc-toolbar-select" id="headingSelect" onchange="applyHeading(this.value); this.value='';" aria-label="Estilo do parágrafo">
                             <option value="">Título</option>
                             <option value="h1">H1 — Título</option>
                             <option value="h2">H2 — Subtítulo</option>
@@ -102,7 +103,7 @@
                         <button class="doc-tb" onmousedown="event.preventDefault(); fmt('strikeThrough')" title="Riscado"><s>S</s></button>
                     </div>
                     <div class="doc-toolbar-group">
-                        <select class="doc-toolbar-select" onchange="changeFontSize(this.value); this.value='';">
+                        <select class="doc-toolbar-select" onchange="changeFontSize(this.value); this.value='';" aria-label="Tamanho do texto">
                             <option value="">Tamanho</option>
                             <option value="12px">12px</option>
                             <option value="14px">14px</option>
@@ -113,7 +114,7 @@
                             <option value="28px">28px</option>
                             <option value="32px">32px</option>
                         </select>
-                        <select class="doc-toolbar-select" onchange="fmt('fontName', this.value); this.value='';">
+                        <select class="doc-toolbar-select" onchange="fmt('fontName', this.value); this.value='';" aria-label="Fonte">
                             <option value="">Fonte</option>
                             <option value="Arial">Arial</option>
                             <option value="Times New Roman">Times</option>
@@ -148,7 +149,7 @@
 
             <!-- Editor -->
             <div class="doc-editor-wrapper" id="editorWrapper">
-                <div class="doc-editor" contenteditable="true" id="docEditor" spellcheck="true"></div>
+                <div class="doc-editor" contenteditable="true" id="docEditor" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Conteúdo do documento"></div>
             </div>
         </main>
 
@@ -158,7 +159,7 @@
                 <h3>Sumário</h3>
                 <button class="doc-toc-close" onclick="toggleTOC()">&times;</button>
             </div>
-            <nav class="doc-toc-list" id="tocList"></nav>
+            <nav class="doc-toc-list" id="tocList" aria-label="Sumário do documento"></nav>
         </aside>
 
         <!-- ========== MODAL: Compartilhar ========== -->

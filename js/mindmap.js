@@ -8,6 +8,7 @@ import { initTheme } from './theme.js';
 import { requireAuth, signOut, onAuthStateChange } from './auth.js';
 import { showToast } from './utils.js';
 import { cacheGet, cacheSet, cacheInvalidate } from './cache.js';
+import { initA11y } from './a11y.js';
 
 /* =========================================
    Constantes
@@ -98,6 +99,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentUser = session.user;
 
     initTheme();
+    initA11y();
     setupUserProfile(session);
     setupCanvas();
     setupToolbar();

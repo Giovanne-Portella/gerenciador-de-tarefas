@@ -98,7 +98,8 @@ body.dark-mode .note-card[data-color="gray"]   { background: rgba(148, 163, 184,
     transition: opacity var(--transition-fast);
 }
 
-.note-card:hover .note-actions {
+.note-card:hover .note-actions,
+.note-card:focus-within .note-actions {
     opacity: 1;
 }
 

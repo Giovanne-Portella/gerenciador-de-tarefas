@@ -171,7 +171,7 @@ function createdCompletedChart(series, width) {
     const chartBox = el('div', { className: 'dash-chart' });
     const root = svg('svg', {
         viewBox: `0 0 ${width} ${height}`, width: String(width), height: String(height),
-        role: 'img', 'aria-label': `Notas criadas e concluídas por período: ${fmt(series.totals.created)} criadas e ${fmt(series.totals.completed)} concluídas no total`
+        role: 'group', 'aria-label': `Notas criadas e concluídas por período: ${fmt(series.totals.created)} criadas e ${fmt(series.totals.completed)} concluídas no total`
     });
 
     // Grade e eixo Y
@@ -216,7 +216,7 @@ function createdCompletedChart(series, width) {
         });
         const hit = svg('rect', {
             x: margin.left + i * groupW, y: margin.top, width: groupW, height: plotH, class: 'dash-hit', tabindex: '0',
-            'aria-label': `${r.label}: ${r.created} criadas, ${r.completed} concluídas`
+            role: 'img', 'aria-label': `${r.label}: ${r.created} criadas, ${r.completed} concluídas`
         });
         group.append(hit);
         root.append(group);

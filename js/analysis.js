@@ -151,8 +151,8 @@ export function addAnalysisBlock(content = '', id = Date.now(), sideNote = '') {
     const sideNoteClass = sideNote ? 'has-note' : '';
 
     blockWrapper.innerHTML = `
-        <div class="block-toolbar">
-            <span class="drag-handle" draggable="true">☰</span>
+        <div class="block-toolbar" role="toolbar" aria-label="Formatação do bloco">
+            <span class="drag-handle" draggable="true" aria-hidden="true">☰</span>
             <button class="toolbar-btn" onmousedown="event.preventDefault(); window.formatAnalysisBlock(this, 'bold')" title="Negrito"><strong>B</strong></button>
             <button class="toolbar-btn" onmousedown="event.preventDefault(); window.formatAnalysisBlock(this, 'italic')" title="Itálico"><em>I</em></button>
             <button class="toolbar-btn" onmousedown="event.preventDefault(); window.formatAnalysisBlock(this, 'underline')" title="Sublinhado"><u>U</u></button>
@@ -165,7 +165,7 @@ export function addAnalysisBlock(content = '', id = Date.now(), sideNote = '') {
             <button class="toolbar-btn side-note-btn ${sideNoteClass}" onclick="window.openSideNoteModal(this)" title="Anotação do Bloco">💬</button>
             <button class="toolbar-btn md-toggle" onclick="window.toggleBlockMarkdown(this)" title="Alternar entre rich text e Markdown" aria-pressed="false" type="button">MD</button>
         </div>
-        <div class="block-content-editor" contenteditable="true" data-id="${id}">${content}</div>
+        <div class="block-content-editor" contenteditable="true" data-id="${id}" role="textbox" aria-multiline="true" aria-label="Conteúdo do bloco">${content}</div>
     `;
     container.appendChild(blockWrapper);
 }

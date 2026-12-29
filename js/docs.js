@@ -8,6 +8,8 @@ import { cacheGet, cacheSet, cacheInvalidate } from './cache.js';
 import { exec, getEditorHTML, insertImage as insertImageAtCursor, initRichText } from './richtext.js';
 import { imageSrcForFile, externalizeImages, applyReplacements } from './storage.js';
 import { initTheme } from './theme.js';
+import { initA11y } from './a11y.js';
+import { TEXT_COLOR_NAMES } from './utils.js';
 
 /* =========================================
    Estado local
@@ -51,8 +53,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         avatar.src = currentUser.user_metadata.avatar_url;
     }
 
-    // Tema
+    // Tema e acessibilidade
     initTheme();
+    initA11y();
 
     // Paleta de cores
     initColorPalette();
@@ -87,10 +90,11 @@ function initColorPalette() {
 
     let html = '<div class="text-color-wrapper">🎨<div class="text-color-palette">';
     TEXT_COLORS.forEach(color => {
+        const name = `Cor do texto: ${TEXT_COLOR_NAMES[color] || color}`;
         if (color === 'initial') {
-            html += `<div class="text-color-option" style="background:linear-gradient(to bottom right, #000 49%, #FFF 51%);" title="Cor Padrão" onmousedown="event.preventDefault(); applyColor('${color}')"></div>`;
+            html += `<div class="text-color-option" style="background:linear-gradient(to bottom right, #000 49%, #FFF 51%);" title="${name}" onmousedown="event.preventDefault(); applyColor('${color}')"></div>`;
         } else {
-            html += `<div class="text-color-option" style="background-color:${color};" onmousedown="event.preventDefault(); applyColor('${color}')"></div>`;
+            html += `<div class="text-color-option" style="background-color:${color};" title="${name}" onmousedown="event.preventDefault(); applyColor('${color}')"></div>`;
         }
     });
     html += '</div></div>';

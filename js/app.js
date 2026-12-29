@@ -13,7 +13,7 @@ import {
 } from './editor.js';
 import {
     setupDesktopUI, setupMobileUI, setupFilters,
-    setupColumns, renderColumns, updateStats
+    setupColumns, renderColumns, updateStats, setupCardKeyboard
 } from './render.js';
 import {
     openCreateModal, closeModal, saveNote,
@@ -40,6 +40,7 @@ import { startRealtime, resubscribe as resubscribeRealtime } from './realtime.js
 import { setupUndoRedo } from './undo.js';
 import { registerMarkdownGlobals } from './markdown-mode.js';
 import { openDashboard, closeDashboard } from './dashboard.js';
+import { initA11y } from './a11y.js';
 
 /* =========================================
    Registrar funções globais para HTML onclick
@@ -343,6 +344,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupFilters();
     setupImageToggling();
     setupTagEditor();
+    setupCardKeyboard();
+    initA11y();
 
     setupUserProfile(session);
 
