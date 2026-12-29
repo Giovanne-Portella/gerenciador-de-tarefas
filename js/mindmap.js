@@ -56,7 +56,6 @@ let dragStartX = 0, dragStartY = 0;
 let dragNodeStartX = 0, dragNodeStartY = 0;
 
 // Auto-save
-let saveTimer = null;
 let isSaving = false;
 
 // Touch
@@ -1138,16 +1137,22 @@ function renderMapList() {
             closeSidebar();
         });
         // Rename
-        item.querySelector('.mm-map-action:not(.danger)').addEventListener('click', (e) => {
+        item.querySelector('.mm-map-action:not(.danger)').addEventListener('click', async (e) => {
             e.stopPropagation();
-            const newTitle = prompt('Novo nome:', map.title);
-            if (newTitle && newTitle.trim()) {
-                map.title = newTitle.trim();
-                if (currentMap?.id === map.id) { currentMap.title = newTitle.trim(); updateTitle(); }
-                supabase.from('mindmaps').update({ title: newTitle.trim() }).eq('id', map.id);
-                renderMapList();
-                showToast('Mapa renomeado', 'success');
+            const newTitle = prompt('Novo nome:', map.title)?.trim();
+            if (!newTitle) return;
+            // O builder do Supabase só envia a requisição quando é aguardado
+            const { error } = await supabase.from('mindmaps').update({ title: newTitle }).eq('id', map.id);
+            if (error) {
+                console.error('Erro ao renomear mapa:', error);
+                showToast('Erro ao renomear mapa', 'error');
+                return;
             }
+            map.title = newTitle;
+            if (currentMap?.id === map.id) { currentMap.title = newTitle; updateTitle(); }
+            cacheInvalidate('mindmaps', currentUser.id);
+            renderMapList();
+            showToast('Mapa renomeado', 'success');
         });
         // Delete
         item.querySelector('.mm-map-action.danger').addEventListener('click', (e) => {

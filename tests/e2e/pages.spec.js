@@ -41,3 +41,23 @@ test.describe('Documentação', () => {
         expect(doc.content).toContain('<h1');
     });
 });
+
+test.describe('Mapa mental — renomear', () => {
+    test.use({
+        db: {
+            mindmaps: [
+                { id: 'm1', user_id: 'user-1', title: 'Mapa atual', nodes: [], connections: [], viewport: { x: 0, y: 0, zoom: 1 }, created_at: '2026-12-02T10:00:00Z', updated_at: '2026-12-02T10:00:00Z' },
+                { id: 'm2', user_id: 'user-1', title: 'Outro mapa', nodes: [], connections: [], viewport: { x: 0, y: 0, zoom: 1 }, created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z' }
+            ]
+        }
+    });
+
+    test('o novo nome fica salvo no banco', async ({ page }) => {
+        await openApp(page, '/mindmap.html');
+        await page.locator('.mm-sidebar-toggle').click();
+        page.once('dialog', d => d.accept('Mapa renomeado'));
+        await page.locator('.mm-map-item', { hasText: 'Outro mapa' }).getByTitle('Renomear').click();
+        await expect(page.locator('.mm-map-item', { hasText: 'Mapa renomeado' })).toBeVisible();
+        await expect.poll(async () => (await readDb(page)).mindmaps.find(m => m.id === 'm2').title).toBe('Mapa renomeado');
+    });
+});

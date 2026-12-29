@@ -9,7 +9,7 @@
    ============================================ */
 
 // <precache>
-const VERSION = '06b83f01bc';
+const VERSION = 'db73ec953b';
 const PRECACHE = [
     '/',
     '/index.html',
