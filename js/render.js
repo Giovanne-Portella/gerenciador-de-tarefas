@@ -4,6 +4,9 @@
 
 import state, { saveNotes, upsertNote } from './state.js';
 import { showToast } from './utils.js';
+import { filterNotes, sortNotes, noteSearchText, SORT_OPTIONS } from './lib/search.js';
+
+const SORT_STORAGE_KEY = 'notesSort';
 
 /**
  * Gera o HTML das estatísticas usando data-stat para evitar IDs duplicados
@@ -34,14 +37,24 @@ function generateStatsHTML() {
 }
 
 /**
- * Gera o HTML dos filtros
+ * Gera o HTML dos filtros (busca + grupo + coluna + ordenação)
  */
 function generateFiltersHTML() {
+    const savedSort = localStorage.getItem(SORT_STORAGE_KEY) || 'created-asc';
+    const sortOptions = SORT_OPTIONS
+        .map(o => `<option value="${o.value}"${o.value === savedSort ? ' selected' : ''}>${o.label}</option>`)
+        .join('');
     return `
-        <input class="keyword-filter" placeholder="🔍 Buscar notas..." type="text"/>
-        <select class="group-filter">
+        <input class="keyword-filter" placeholder='🔍 Buscar no título e no conteúdo ("frase exata", -excluir)' type="search" aria-label="Buscar notas"/>
+        <select class="group-filter" aria-label="Filtrar por grupo">
             <option value="">Todos os grupos</option>
         </select>
+        <select class="status-filter" aria-label="Filtrar por coluna">
+            <option value="">Todas as colunas</option>
+        </select>
+        <select class="sort-filter" aria-label="Ordenar notas">${sortOptions}</select>
+        <button type="button" class="secondary clear-filters" hidden>Limpar filtros</button>
+        <span class="filter-summary" role="status" aria-live="polite"></span>
     `;
 }
 
@@ -75,8 +88,70 @@ export function setupFilters() {
     document.querySelectorAll('.keyword-filter').forEach(input => {
         input.addEventListener('input', renderColumns);
     });
-    document.querySelectorAll('.group-filter').forEach(select => {
+    document.querySelectorAll('.group-filter, .status-filter').forEach(select => {
         select.addEventListener('change', renderColumns);
+    });
+    document.querySelectorAll('.sort-filter').forEach(select => {
+        select.addEventListener('change', () => {
+            localStorage.setItem(SORT_STORAGE_KEY, select.value);
+            document.querySelectorAll('.sort-filter').forEach(other => { other.value = select.value; });
+            renderColumns();
+        });
+    });
+    document.querySelectorAll('.clear-filters').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const container = btn.parentElement;
+            container.querySelector('.keyword-filter').value = '';
+            container.querySelector('.group-filter').value = '';
+            container.querySelector('.status-filter').value = '';
+            container.dispatchEvent(new CustomEvent('filters-cleared', { bubbles: true }));
+            renderColumns();
+        });
+    });
+}
+
+/* Texto pesquisável por nota, recalculado só quando a nota muda */
+const searchTextCache = new Map();
+
+function cachedSearchText(note) {
+    const key = [note.title, note.group, (note.tags || []).join(','), note.content].join('\u0000');
+    const hit = searchTextCache.get(note.id);
+    if (hit && hit.key === key) return hit.text;
+    const text = noteSearchText(note);
+    searchTextCache.set(note.id, { key, text });
+    return text;
+}
+
+/** Container de filtros visível (desktop ou mobile) */
+function visibleFiltersContainer() {
+    const desktopFilters = document.getElementById('filtersGroup');
+    const mobileFilters = document.getElementById('filtersGroupMobile');
+    return desktopFilters.offsetParent ? desktopFilters : mobileFilters;
+}
+
+/** Critérios atuais dos filtros visíveis */
+export function getFilterCriteria() {
+    const container = visibleFiltersContainer();
+    return {
+        query: container.querySelector('.keyword-filter')?.value || '',
+        group: container.querySelector('.group-filter')?.value || '',
+        status: container.querySelector('.status-filter')?.value || '',
+        sort: container.querySelector('.sort-filter')?.value || 'created-asc',
+        ...(state.tagFilter || { tags: [], tagMode: 'all' })
+    };
+}
+
+function refreshSelectOptions(selector, placeholder, options) {
+    document.querySelectorAll(selector).forEach(selectEl => {
+        const currentValue = selectEl.value;
+        selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+        options.forEach(({ value, label }) => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = label;
+            selectEl.appendChild(option);
+        });
+        selectEl.value = options.some(o => o.value === currentValue) ? currentValue : '';
     });
 }
 
@@ -175,30 +250,21 @@ export function renderColumns() {
         }
     });
 
-    // Determinar qual container de filtros está visível
-    const desktopFilters = document.getElementById('filtersGroup');
-    const mobileFilters = document.getElementById('filtersGroupMobile');
-    const visibleContainer = desktopFilters.offsetParent ? desktopFilters : mobileFilters;
+    // Opções de grupo e coluna antes de ler os critérios (mantém a seleção atual)
+    const groups = new Set(state.notes.map(n => n.group).filter(Boolean));
+    refreshSelectOptions('.group-filter', 'Todos os grupos',
+        Array.from(groups).sort().map(g => ({ value: g, label: g })));
+    refreshSelectOptions('.status-filter', 'Todas as colunas',
+        [...state.columns].sort((a, b) => a.position - b.position).map(c => ({ value: c.id, label: c.title })));
 
-    const filterInput = visibleContainer.querySelector('.keyword-filter');
-    const groupFilter = visibleContainer.querySelector('.group-filter');
-
-    const filterText = filterInput ? filterInput.value.toLowerCase() : '';
-    const filterGroup = groupFilter ? groupFilter.value : '';
+    const criteria = getFilterCriteria();
 
     // Contar por coluna
     const counts = {};
     columnIds.forEach(id => counts[id] = 0);
 
-    // Filtrar e renderizar
-    const filteredNotes = state.notes.filter(note => {
-        const noteContentText = new DOMParser()
-            .parseFromString(note.content, 'text/html')
-            .documentElement.textContent.toLowerCase();
-        const textMatch = !filterText || note.title.toLowerCase().includes(filterText) || noteContentText.includes(filterText);
-        const groupMatch = !filterGroup || note.group === filterGroup;
-        return textMatch && groupMatch;
-    });
+    // Filtrar (busca + grupo + coluna + tags) e ordenar
+    const filteredNotes = sortNotes(filterNotes(state.notes, criteria, cachedSearchText), criteria.sort);
 
     filteredNotes.forEach(note => {
         const column = document.getElementById(`column-${note.status}`);
@@ -214,19 +280,11 @@ export function renderColumns() {
         if (countEl) countEl.textContent = counts[id] || 0;
     });
 
-    // Atualizar filtros de grupo
-    const groups = new Set(state.notes.map(n => n.group).filter(Boolean));
-    document.querySelectorAll('.group-filter').forEach(selectEl => {
-        const currentValue = selectEl.value;
-        selectEl.innerHTML = '<option value="">Todos os grupos</option>';
-        Array.from(groups).sort().forEach(group => {
-            const option = document.createElement('option');
-            option.value = group;
-            option.textContent = group;
-            selectEl.appendChild(option);
-        });
-        selectEl.value = currentValue;
-    });
+    // Resumo do filtro (lido por leitores de tela) e botão de limpar
+    const active = criteria.query.trim() || criteria.group || criteria.status || criteria.tags.length;
+    const summary = active ? `${filteredNotes.length} de ${state.notes.length} nota(s)` : '';
+    document.querySelectorAll('.filter-summary').forEach(el => { el.textContent = summary; });
+    document.querySelectorAll('.clear-filters').forEach(btn => { btn.hidden = !active; });
 
     updateStats();
 }

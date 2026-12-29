@@ -196,7 +196,8 @@ button.secondary:hover {
 
 /* === UTILITÁRIOS === */
 
-.hidden {
+.hidden,
+[hidden] {
     display: none !important;
 }
 

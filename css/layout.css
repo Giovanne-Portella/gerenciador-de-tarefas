@@ -232,6 +232,30 @@
     margin-bottom: 0;
 }
 
+#filtersGroup {
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+#filtersGroup .clear-filters {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.filter-summary {
+    font-size: 0.8rem;
+    color: var(--text-muted-light);
+    white-space: nowrap;
+}
+
+.dark-mode .filter-summary {
+    color: var(--text-muted-dark);
+}
+
+.filter-summary:empty {
+    display: none;
+}
+
 /* === ESTATÍSTICAS === */
 
 .stats-container {
