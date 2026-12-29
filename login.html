@@ -5,10 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Login - Tools Supp Robbu</title>
     <link rel="icon" type="image/png" href="favicon.png" />
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#3b82f6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tarefas" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
     <link rel="stylesheet" href="css/variables.css" />
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/login.css" />
+    <link rel="stylesheet" href="css/a11y.css" />
 </head>
 <body>
     <!-- Loading enquanto verifica sessão -->
@@ -55,6 +68,12 @@
         }
         const savedTheme = localStorage.getItem('selectedTheme');
         if (savedTheme) document.body.classList.add(savedTheme);
+        if (savedTheme === 'theme-custom' && localStorage.getItem('customThemeCSS')) {
+            const style = document.createElement('style');
+            style.id = 'customThemeStyle';
+            style.textContent = localStorage.getItem('customThemeCSS');
+            document.head.appendChild(style);
+        }
 
         // Detecta login concluído (redirect OAuth ou login externo)
         supabase.auth.onAuthStateChange((event, session) => {

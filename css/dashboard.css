@@ -1,0 +1,429 @@
+/* ============================================
+   DASHBOARD — Produtividade
+   Paleta validada (slots 1 e 2 + rampa azul) com superfície própria dos
+   cartões, claro e escuro escolhidos separadamente
+   ============================================ */
+
+.dash-root {
+    --viz-surface: #ffffff;
+    --viz-text: #191919;
+    --viz-text-2: #666666;
+    --viz-grid: #e7e7e7;
+    --viz-axis: #c2c2c2;
+    --viz-border: rgba(11, 11, 11, 0.10);
+    --viz-series-1: #257de0;
+    --viz-series-2: #f47230;
+    --viz-heat-0: #ebebeb;
+    --viz-heat-1: #9dc8f7;
+    --viz-heat-2: #519ced;
+    --viz-heat-3: #2370cd;
+    --viz-heat-4: #0f4a96;
+}
+
+.dark-mode .dash-root {
+    --viz-surface: #191919;
+    --viz-text: #efefef;
+    --viz-text-2: #9c9c9c;
+    --viz-grid: #303030;
+    --viz-axis: #474747;
+    --viz-border: rgba(255, 255, 255, 0.10);
+    --viz-series-1: #338ced;
+    --viz-series-2: #e76624;
+    --viz-heat-0: #2a2a2a;
+    --viz-heat-1: #1757ac;
+    --viz-heat-2: #2370cd;
+    --viz-heat-3: #519ced;
+    --viz-heat-4: #9dc8f7;
+}
+
+.dash-filters {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: var(--spacing-md);
+}
+
+.dash-filters label {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.dash-filters select {
+    width: auto;
+    margin: 0;
+}
+
+.dash-content {
+    transition: opacity var(--transition-fast);
+}
+
+.dash-content.is-loading {
+    opacity: 0.5;
+}
+
+/* === KPIs === */
+
+.dash-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-md);
+}
+
+.dash-kpi {
+    background: var(--viz-surface);
+    border: 1px solid var(--viz-border);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-md);
+}
+
+.dash-kpi-value {
+    font-size: 1.8rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--viz-text);
+}
+
+.dash-kpi-label {
+    font-size: 0.8rem;
+    color: var(--viz-text-2);
+}
+
+/* === Cartões === */
+
+.dash-card {
+    position: relative;
+    background: var(--viz-surface);
+    color: var(--viz-text);
+    border: 1px solid var(--viz-border);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-md);
+    margin-bottom: var(--spacing-md);
+    min-width: 0;
+}
+
+.dash-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--spacing-md);
+    margin-bottom: 0.5rem;
+}
+
+.dash-card-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--viz-text);
+}
+
+.modal-body p.dash-card-subtitle,
+.dash-card-subtitle {
+    margin: 0.1rem 0 0;
+    font-size: 0.8rem;
+    color: var(--viz-text-2);
+}
+
+.dash-table-toggle {
+    background: none;
+    color: var(--viz-text-2);
+    border: 1px solid var(--viz-border);
+    box-shadow: none;
+    font-size: 0.78rem;
+    padding: 0.3rem 0.7rem;
+    margin: 0;
+    min-height: 0;
+}
+
+.dash-table-toggle:hover {
+    background: rgba(127, 127, 127, 0.08);
+    color: var(--viz-text);
+    transform: none;
+    box-shadow: none;
+}
+
+.dash-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-md);
+}
+
+.dash-grid-2 > .dash-card {
+    margin-bottom: 0;
+}
+
+.dash-chart {
+    position: relative;
+}
+
+.dash-chart svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+/* === Marcas e eixos === */
+
+.dash-tick {
+    fill: var(--viz-text-2);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.dash-grid {
+    stroke: var(--viz-grid);
+    stroke-width: 1;
+}
+
+.dash-axis {
+    stroke: var(--viz-axis);
+    stroke-width: 1;
+}
+
+.dash-value {
+    fill: var(--viz-text);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.dash-hit {
+    fill: transparent;
+    cursor: default;
+}
+
+.dash-hit:focus {
+    outline: none;
+}
+
+.dash-hit:focus-visible {
+    fill: rgba(127, 127, 127, 0.08);
+    stroke: var(--viz-text-2);
+    stroke-width: 1;
+}
+
+.dash-col-group.is-active .dash-col {
+    filter: brightness(1.15);
+}
+
+.dash-legend {
+    display: flex;
+    gap: var(--spacing-md);
+    font-size: 0.8rem;
+    color: var(--viz-text-2);
+    margin-bottom: 0.4rem;
+}
+
+.dash-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.dash-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+}
+
+/* === Tooltip === */
+
+.dash-tooltip {
+    position: absolute;
+    z-index: 5;
+    transform: translateX(-50%);
+    pointer-events: none;
+    background: var(--viz-surface);
+    color: var(--viz-text);
+    border: 1px solid var(--viz-border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+    padding: 0.4rem 0.6rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+.dash-tooltip-title {
+    color: var(--viz-text-2);
+    margin-bottom: 0.15rem;
+}
+
+.dash-tooltip-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.dash-tooltip-row strong {
+    font-variant-numeric: tabular-nums;
+}
+
+.dash-tooltip-row span:last-child {
+    color: var(--viz-text-2);
+}
+
+.dash-tooltip-key {
+    width: 12px;
+    height: 2px;
+    border-radius: 1px;
+    display: inline-block;
+}
+
+/* === Tempo por coluna === */
+
+.dash-bars {
+    display: grid;
+    gap: 0.5rem;
+    position: relative;
+}
+
+.dash-bar-row {
+    display: grid;
+    grid-template-columns: minmax(70px, 130px) 1fr minmax(64px, auto);
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.82rem;
+    border-radius: var(--radius-sm);
+}
+
+.dash-bar-row:focus-visible {
+    outline: 2px solid var(--viz-series-1);
+    outline-offset: 2px;
+}
+
+.dash-bar-name {
+    color: var(--viz-text-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dash-bar-track {
+    height: 16px;
+    border-left: 1px solid var(--viz-axis);
+}
+
+.dash-bar {
+    display: block;
+    height: 100%;
+    background: var(--viz-series-1);
+    border-radius: 0 4px 4px 0;
+}
+
+.dash-bar-value {
+    color: var(--viz-text);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* === Heatmap === */
+
+.dash-heatmap-scroll {
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+}
+
+/* O heatmap rola na horizontal em vez de encolher (texto e células legíveis) */
+.dash-heatmap-scroll svg {
+    max-width: none;
+}
+
+.dash-heat-0 { fill: var(--viz-heat-0); background: var(--viz-heat-0); }
+.dash-heat-1 { fill: var(--viz-heat-1); background: var(--viz-heat-1); }
+.dash-heat-2 { fill: var(--viz-heat-2); background: var(--viz-heat-2); }
+.dash-heat-3 { fill: var(--viz-heat-3); background: var(--viz-heat-3); }
+.dash-heat-4 { fill: var(--viz-heat-4); background: var(--viz-heat-4); }
+
+.dash-heat:hover {
+    stroke: var(--viz-text);
+    stroke-width: 1;
+}
+
+.dash-heat-scale {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.75rem;
+    color: var(--viz-text-2);
+    margin-top: 0.4rem;
+}
+
+.dash-heat-scale span:first-child {
+    margin-right: 0.25rem;
+}
+
+.dash-heat-scale span:last-child {
+    margin-left: 0.25rem;
+}
+
+.dash-heat-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+}
+
+/* === Tabela e textos === */
+
+.dash-table-wrap {
+    margin-top: 0.75rem;
+    max-height: 260px;
+    overflow: auto;
+}
+
+.dash-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+}
+
+.dash-table th,
+.dash-table td {
+    padding: 0.3rem 0.5rem;
+    border-bottom: 1px solid var(--viz-grid);
+    text-align: left;
+}
+
+.dash-table td {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.dash-table thead th {
+    color: var(--viz-text-2);
+    font-weight: 600;
+}
+
+.modal-body p.dash-empty,
+.dash-empty {
+    color: var(--viz-text-2);
+    font-size: 0.85rem;
+    margin: 0.5rem 0;
+}
+
+.modal-body p.dash-footnote,
+.dash-footnote {
+    font-size: 0.78rem;
+    margin: 0.25rem 0 0;
+}
+
+@media (max-width: 900px) {
+    .dash-grid-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .dash-grid-2 > .dash-card {
+        margin-bottom: var(--spacing-md);
+    }
+}
+
+@media (max-width: 768px) {
+    .dash-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+
+    .dash-kpi-value {
+        font-size: 1.4rem;
+    }
+}

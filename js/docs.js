@@ -5,6 +5,12 @@
 
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { cacheGet, cacheSet, cacheInvalidate } from './cache.js';
+import { exec, getEditorHTML, insertImage as insertImageAtCursor, initRichText } from './richtext.js';
+import { imageSrcForFile, externalizeImages, applyReplacements } from './storage.js';
+import { initTheme } from './theme.js';
+import { initA11y } from './a11y.js';
+import { TEXT_COLOR_NAMES } from './utils.js';
+import { initPWA } from './pwa.js';
 
 /* =========================================
    Estado local
@@ -33,6 +39,7 @@ const TEXT_COLORS = [
    ========================================= */
 
 document.addEventListener('DOMContentLoaded', async () => {
+    initPWA();
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
         window.location.href = 'login.html';
@@ -48,8 +55,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         avatar.src = currentUser.user_metadata.avatar_url;
     }
 
-    // Tema
+    // Tema e acessibilidade
     initTheme();
+    initA11y();
 
     // Paleta de cores
     initColorPalette();
@@ -75,74 +83,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 /* =========================================
-   Tema (replicado para standalone)
-   ========================================= */
-
-function initTheme() {
-    const darkModeToggle = document.getElementById('darkModeToggle');
-    const themeSelector = document.getElementById('themeSelector');
-
-    darkModeToggle.addEventListener('click', () => {
-        if (window.innerWidth <= 768) {
-            openThemeMobileModal();
-        } else {
-            document.body.classList.toggle('dark-mode');
-            localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
-        }
-    });
-
-    themeSelector.addEventListener('change', (e) => {
-        document.body.className = document.body.className.replace(/theme-\w+/g, '').trim();
-        if (e.target.value) document.body.classList.add(e.target.value);
-        localStorage.setItem('selectedTheme', e.target.value);
-    });
-
-    const savedTheme = localStorage.getItem('selectedTheme');
-    if (savedTheme) themeSelector.value = savedTheme;
-}
-
-function openThemeMobileModal() {
-    const modal = document.getElementById('themeMobileModal');
-    if (!modal) return;
-    updateMobileThemeState();
-    modal.classList.add('show');
-}
-
-function closeThemeMobileModal() {
-    const modal = document.getElementById('themeMobileModal');
-    if (modal) modal.classList.remove('show');
-}
-
-function setDarkMode(enabled) {
-    if (enabled) {
-        document.body.classList.add('dark-mode');
-    } else {
-        document.body.classList.remove('dark-mode');
-    }
-    localStorage.setItem('darkMode', enabled);
-    updateMobileThemeState();
-}
-
-function selectThemeMobile(theme) {
-    document.body.className = document.body.className.replace(/theme-\w+/g, '').trim();
-    if (theme) document.body.classList.add(theme);
-    localStorage.setItem('selectedTheme', theme);
-    const sel = document.getElementById('themeSelector');
-    if (sel) sel.value = theme;
-    updateMobileThemeState();
-}
-
-function updateMobileThemeState() {
-    const isDark = document.body.classList.contains('dark-mode');
-    document.getElementById('lightModeBtn')?.classList.toggle('active', !isDark);
-    document.getElementById('darkModeBtn')?.classList.toggle('active', isDark);
-    const current = localStorage.getItem('selectedTheme') || '';
-    document.querySelectorAll('.theme-option').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.theme === current);
-    });
-}
-
-/* =========================================
    Paleta de Cores
    ========================================= */
 
@@ -152,10 +92,11 @@ function initColorPalette() {
 
     let html = '<div class="text-color-wrapper">🎨<div class="text-color-palette">';
     TEXT_COLORS.forEach(color => {
+        const name = `Cor do texto: ${TEXT_COLOR_NAMES[color] || color}`;
         if (color === 'initial') {
-            html += `<div class="text-color-option" style="background:linear-gradient(to bottom right, #000 49%, #FFF 51%);" title="Cor Padrão" onmousedown="event.preventDefault(); applyColor('${color}')"></div>`;
+            html += `<div class="text-color-option" style="background:linear-gradient(to bottom right, #000 49%, #FFF 51%);" title="${name}" onmousedown="event.preventDefault(); applyColor('${color}')"></div>`;
         } else {
-            html += `<div class="text-color-option" style="background-color:${color};" onmousedown="event.preventDefault(); applyColor('${color}')"></div>`;
+            html += `<div class="text-color-option" style="background-color:${color};" title="${name}" onmousedown="event.preventDefault(); applyColor('${color}')"></div>`;
         }
     });
     html += '</div></div>';
@@ -338,7 +279,9 @@ async function saveDoc() {
     updateSaveStatus('Salvando...');
 
     const title = document.getElementById('currentDocTitle').value.trim() || 'Sem título';
-    const content = document.getElementById('docEditor').innerHTML;
+    const editor = document.getElementById('docEditor');
+    const { html: content, replacements } = await externalizeImages(getEditorHTML(editor));
+    applyReplacements(editor, replacements);
 
     const { error } = await supabase
         .from('documents')
@@ -438,17 +381,14 @@ function setupEditor() {
         for (const item of items) {
             if (item.type.startsWith('image/')) {
                 e.preventDefault();
-                const blob = item.getAsFile();
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    editor.focus();
-                    document.execCommand('insertHTML', false, `<img src="${ev.target.result}" style="max-width:100%;" />`);
-                };
-                reader.readAsDataURL(blob);
+                insertFileIntoDoc(item.getAsFile());
                 return;
             }
         }
     });
+
+    // Formatação, atalhos (Ctrl+B/I/U) e histórico (Ctrl+Z/Ctrl+Y)
+    initRichText('.doc-editor');
 
     // Image drag resize
     setupImageResize();
@@ -509,37 +449,27 @@ function onImageUp() {
    Formatting Commands
    ========================================= */
 
+function docEditor() {
+    return document.getElementById('docEditor');
+}
+
 function fmt(command, value) {
-    document.getElementById('docEditor').focus();
-    document.execCommand(command, false, value);
+    exec(docEditor(), command, value);
 }
 
 function applyHeading(tag) {
     if (!tag) return;
-    document.getElementById('docEditor').focus();
-    document.execCommand('formatBlock', false, tag);
+    exec(docEditor(), 'formatBlock', tag);
     updateTOC();
 }
 
 function changeFontSize(size) {
     if (!size) return;
-    fmt('fontSize', '7');
-    const editor = document.getElementById('docEditor');
-    editor.querySelectorAll('font[size="7"]').forEach(el => {
-        el.removeAttribute('size');
-        el.style.fontSize = size;
-    });
+    exec(docEditor(), 'fontSize', size);
 }
 
 function applyColor(color) {
-    const editor = document.getElementById('docEditor');
-    editor.focus();
-    if (color === 'initial') {
-        const isDark = document.body.classList.contains('dark-mode');
-        document.execCommand('foreColor', false, isDark ? '#ffffff' : '#000000');
-    } else {
-        document.execCommand('foreColor', false, color);
-    }
+    exec(docEditor(), 'foreColor', color);
 }
 
 function insertLink() {
@@ -547,20 +477,21 @@ function insertLink() {
     if (url) fmt('createLink', url);
 }
 
-function insertImage(input) {
-    if (input.files && input.files[0]) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            document.getElementById('docEditor').focus();
-            document.execCommand('insertHTML', false, `<img src="${e.target.result}" style="max-width:100%;" />`);
-        };
-        reader.readAsDataURL(input.files[0]);
-        input.value = '';
-    }
+async function insertFileIntoDoc(file) {
+    if (!file) return;
+    const src = await imageSrcForFile(file);
+    insertImageAtCursor(docEditor(), src);
+}
+
+async function insertImage(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    await insertFileIntoDoc(file);
+    input.value = '';
 }
 
 function insertHR() {
-    fmt('insertHTML', '<hr/>');
+    fmt('insertHorizontalRule');
 }
 
 function insertCodeBlock() {
@@ -626,7 +557,7 @@ function setupAutoSave() {
     window.addEventListener('beforeunload', (e) => {
         if (hasPendingChanges && currentDocId) {
             const title = document.getElementById('currentDocTitle').value.trim() || 'Sem título';
-            const content = document.getElementById('docEditor').innerHTML;
+            const content = getEditorHTML(document.getElementById('docEditor'));
 
             // fetch keepalive para garantir que salva
             const url = `${SUPABASE_URL}/rest/v1/documents?id=eq.${encodeURIComponent(currentDocId)}`;
@@ -850,7 +781,3 @@ window.openShareModal = openShareModal;
 window.closeShareModal = closeShareModal;
 window.shareTo = shareTo;
 window.removeShare = removeShare;
-window.openThemeMobileModal = openThemeMobileModal;
-window.closeThemeMobileModal = closeThemeMobileModal;
-window.setDarkMode = setDarkMode;
-window.selectThemeMobile = selectThemeMobile;

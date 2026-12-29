@@ -1,6 +1,10 @@
 /* ============================================
-   THEME — Dark mode e seleção de temas
+   THEME — Dark mode e seleção de temas (prontos e personalizados)
    ============================================ */
+
+import {
+    enhanceThemeSelector, applyCustomTheme, activeCustomTheme, openCustomThemeModal, CUSTOM_CLASS
+} from './custom-theme.js';
 
 function isMobile() {
     return window.innerWidth <= 768;
@@ -24,23 +28,28 @@ export function initTheme() {
         document.body.classList.add('dark-mode');
     }
 
-    // Theme selector (desktop only)
-    themeSelector.addEventListener('change', (event) => {
-        applyTheme(event.target.value);
-    });
-
-    // Restaurar tema salvo
+    // Restaurar tema salvo (o personalizado precisa do CSS gerado)
     const savedTheme = localStorage.getItem('selectedTheme');
-    if (savedTheme) {
+    if (savedTheme === CUSTOM_CLASS && !document.getElementById('customThemeStyle')) {
+        const custom = activeCustomTheme();
+        if (custom) applyCustomTheme(custom);
+        else applyTheme('');
+    } else if (savedTheme) {
         document.body.classList.add(savedTheme);
-        themeSelector.value = savedTheme;
     }
+
+    // Theme selector (desktop): temas prontos + personalizado
+    enhanceThemeSelector(themeSelector, applyTheme);
 
     // Expose global functions for mobile modal
     window.openThemeMobileModal = openThemeMobileModal;
     window.closeThemeMobileModal = closeThemeMobileModal;
     window.setDarkMode = setDarkMode;
     window.selectThemeMobile = selectThemeMobile;
+    window.openCustomThemeModal = () => {
+        closeThemeMobileModal();
+        openCustomThemeModal();
+    };
 }
 
 function toggleDarkMode() {
@@ -83,7 +92,16 @@ function setDarkMode(enabled) {
 }
 
 function selectThemeMobile(themeName) {
-    applyTheme(themeName);
+    if (themeName === CUSTOM_CLASS) {
+        const custom = activeCustomTheme();
+        if (!custom) {
+            window.openCustomThemeModal();
+            return;
+        }
+        applyCustomTheme(custom);
+    } else {
+        applyTheme(themeName);
+    }
     updateMobileModalState();
 }
 

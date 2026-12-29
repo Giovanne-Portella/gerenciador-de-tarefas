@@ -121,6 +121,30 @@
     box-shadow: none;
 }
 
+/* === DESFAZER / REFAZER === */
+
+.undo-redo-group {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.undo-redo-group .btn-icon {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.btn-icon:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.btn-icon:disabled:hover {
+    background: none;
+    color: inherit;
+    border-color: var(--border-light);
+}
+
 /* === USER PROFILE === */
 
 .user-profile-group {
@@ -230,6 +254,30 @@
 #filtersGroup input,
 #filtersGroup select {
     margin-bottom: 0;
+}
+
+#filtersGroup {
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+#filtersGroup .clear-filters {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+.filter-summary {
+    font-size: 0.8rem;
+    color: var(--text-muted-light);
+    white-space: nowrap;
+}
+
+.dark-mode .filter-summary {
+    color: var(--text-muted-dark);
+}
+
+.filter-summary:empty {
+    display: none;
 }
 
 /* === ESTATÍSTICAS === */

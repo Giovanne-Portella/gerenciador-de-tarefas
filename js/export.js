@@ -169,6 +169,7 @@ export async function exportNotesToPdf() {
             const col = state.columns.find(c => c.id === note.status);
             const meta = [];
             if (note.group) meta.push(`Grupo: ${note.group}`);
+            if (note.tags && note.tags.length) meta.push(`Tags: ${note.tags.join(', ')}`);
             if (col) meta.push(`Coluna: ${col.title}`);
             meta.push(`Criado: ${new Date(note.createdAt).toLocaleDateString('pt-BR')}`);
             if (note.reminderAt) meta.push(`Lembrete: ${new Date(note.reminderAt).toLocaleString('pt-BR')}`);
@@ -185,7 +186,7 @@ export async function exportNotesToPdf() {
         document.body.appendChild(tempDiv);
 
         try {
-            const canvas = await html2canvas(tempDiv, { scale: 2, logging: false });
+            const canvas = await html2canvas(tempDiv, { scale: 2, useCORS: true, logging: false });
             const imgHeight = (canvas.height * usableWidth) / canvas.width;
 
             if (y + imgHeight > pageHeight - margin) { doc.addPage(); y = margin; }

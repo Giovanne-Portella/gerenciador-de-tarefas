@@ -7,12 +7,24 @@
 
     <link rel="icon" type="image/png" href="favicon.png" />
 
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#3b82f6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tarefas" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+
     <!-- Bibliotecas externas -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
     <!-- CSS Compartilhado (variáveis e temas) -->
     <link rel="stylesheet" href="css/variables.css" />
     <link rel="stylesheet" href="css/mindmap.css" />
+    <link rel="stylesheet" href="css/custom-theme.css" />
+    <link rel="stylesheet" href="css/a11y.css" />
+    <link rel="stylesheet" href="css/pwa.css" />
 </head>
 <body>
 
@@ -21,6 +33,12 @@
         if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
         var st = localStorage.getItem('selectedTheme');
         if (st) document.body.classList.add(st);
+        if (st === 'theme-custom' && localStorage.getItem('customThemeCSS')) {
+            var cts = document.createElement('style');
+            cts.id = 'customThemeStyle';
+            cts.textContent = localStorage.getItem('customThemeCSS');
+            document.head.appendChild(cts);
+        }
     </script>
 
     <!-- ========== LOADING ========== -->
@@ -44,7 +62,7 @@
             </div>
             <div class="mm-header-right">
                 <span class="mm-save-status" id="saveStatus">Salvo</span>
-                <select id="themeSelector" class="mm-theme-select">
+                <select id="themeSelector" class="mm-theme-select" aria-label="Tema de cores">
                     <option value="">Tema Padrão</option>
                     <option value="theme-blue">Azul</option>
                     <option value="theme-green">Verde</option>
@@ -69,7 +87,7 @@
 
         <!-- ========== CANVAS SVG ========== -->
         <main class="mm-canvas-wrapper" id="canvasWrapper">
-            <svg id="mmCanvas" xmlns="http://www.w3.org/2000/svg">
+            <svg id="mmCanvas" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Canvas do mapa mental. Atalhos: V selecionar, N novo nó, C conectar, Delete apagar, Ctrl+S salvar">
                 <defs>
                     <!-- Grid pattern -->
                     <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -89,11 +107,11 @@
             </svg>
 
             <!-- Editor de texto overlay -->
-            <textarea id="nodeTextEditor" class="mm-text-editor" style="display:none;"></textarea>
+            <textarea id="nodeTextEditor" class="mm-text-editor" style="display:none;" aria-label="Texto do nó"></textarea>
         </main>
 
         <!-- ========== TOOLBAR FLUTUANTE ========== -->
-        <div class="mm-toolbar" id="toolbar">
+        <div class="mm-toolbar" id="toolbar" role="toolbar" aria-label="Ferramentas do mapa">
             <div class="mm-toolbar-group">
                 <button class="mm-tool active" data-tool="select" title="Selecionar (V)">
                     <span class="mm-tool-icon">🖱️</span>
@@ -145,14 +163,14 @@
                 <button class="mm-prop-close" onclick="closeProperties()">&times;</button>
             </div>
             <div class="mm-prop-body">
-                <label class="mm-prop-label">Texto</label>
+                <label class="mm-prop-label" for="propText">Texto</label>
                 <textarea id="propText" class="mm-prop-input" rows="3" placeholder="Texto do nó..."></textarea>
 
                 <label class="mm-prop-label">Cor</label>
-                <div class="mm-color-options" id="propColors"></div>
+                <div class="mm-color-options" id="propColors" role="group" aria-label="Cor do nó"></div>
 
                 <label class="mm-prop-label">Forma</label>
-                <div class="mm-shape-options" id="propShapes">
+                <div class="mm-shape-options" id="propShapes" role="group" aria-label="Forma do nó">
                     <button class="mm-shape-btn" data-shape="rounded" title="Arredondado">
                         <svg viewBox="0 0 32 24"><rect x="1" y="1" width="30" height="22" rx="6" ry="6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
                     </button>
@@ -167,7 +185,7 @@
                     </button>
                 </div>
 
-                <label class="mm-prop-label">Vincular a</label>
+                <label class="mm-prop-label" for="propLink">Vincular a</label>
                 <select id="propLink" class="mm-prop-input">
                     <option value="">Sem vínculo</option>
                     <optgroup label="📝 Notas" id="propLinkNotes"></optgroup>
@@ -198,6 +216,8 @@
                         <button class="theme-option" data-theme="theme-red" onclick="selectThemeMobile('theme-red')">🔴 Vermelho</button>
                         <button class="theme-option" data-theme="theme-orange" onclick="selectThemeMobile('theme-orange')">🟠 Laranja</button>
                         <button class="theme-option" data-theme="theme-purple" onclick="selectThemeMobile('theme-purple')">🟣 Roxo</button>
+                        <button class="theme-option" data-theme="theme-custom" onclick="selectThemeMobile('theme-custom')">🎨 Personalizado</button>
+                        <button class="theme-option" onclick="openCustomThemeModal()">✏️ Criar ou editar</button>
                     </div>
                 </div>
             </div>

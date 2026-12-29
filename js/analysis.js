@@ -4,6 +4,10 @@
 
 import state, { saveAnalyses, upsertAnalysis, removeAnalysis } from './state.js';
 import { generateColorPaletteHTML, showToast } from './utils.js';
+import { getEditorHTML } from './richtext.js';
+import { externalizeImages } from './storage.js';
+import { recordAnalysisCreated, recordAnalysisEdited, recordAnalysisDeleted } from './undo.js';
+import { flushMarkdown } from './markdown-mode.js';
 
 /**
  * Abre o painel de análises
@@ -147,8 +151,8 @@ export function addAnalysisBlock(content = '', id = Date.now(), sideNote = '') {
     const sideNoteClass = sideNote ? 'has-note' : '';
 
     blockWrapper.innerHTML = `
-        <div class="block-toolbar">
-            <span class="drag-handle" draggable="true">☰</span>
+        <div class="block-toolbar" role="toolbar" aria-label="Formatação do bloco">
+            <span class="drag-handle" draggable="true" aria-hidden="true">☰</span>
             <button class="toolbar-btn" onmousedown="event.preventDefault(); window.formatAnalysisBlock(this, 'bold')" title="Negrito"><strong>B</strong></button>
             <button class="toolbar-btn" onmousedown="event.preventDefault(); window.formatAnalysisBlock(this, 'italic')" title="Itálico"><em>I</em></button>
             <button class="toolbar-btn" onmousedown="event.preventDefault(); window.formatAnalysisBlock(this, 'underline')" title="Sublinhado"><u>U</u></button>
@@ -159,8 +163,9 @@ export function addAnalysisBlock(content = '', id = Date.now(), sideNote = '') {
             <button class="toolbar-btn" onmousedown="event.preventDefault(); window.formatAnalysisBlock(this, 'createLink', prompt('URL do link:'))" title="Criar Link">🔗</button>
             <button class="toolbar-btn danger" onclick="window.removeAnalysisBlock(this)" title="Remover Bloco">🗑️</button>
             <button class="toolbar-btn side-note-btn ${sideNoteClass}" onclick="window.openSideNoteModal(this)" title="Anotação do Bloco">💬</button>
+            <button class="toolbar-btn md-toggle" onclick="window.toggleBlockMarkdown(this)" title="Alternar entre rich text e Markdown" aria-pressed="false" type="button">MD</button>
         </div>
-        <div class="block-content-editor" contenteditable="true" data-id="${id}">${content}</div>
+        <div class="block-content-editor" contenteditable="true" data-id="${id}" role="textbox" aria-multiline="true" aria-label="Conteúdo do bloco">${content}</div>
     `;
     container.appendChild(blockWrapper);
 }
@@ -213,12 +218,13 @@ export function setupAnalysisBlockDragAndDrop() {
 /**
  * Salva análise (cria ou atualiza)
  */
-export function saveAnalysis() {
+export async function saveAnalysis() {
+    flushMarkdown(document.getElementById('analysisBlocksContainer'));
     const title = document.getElementById('analysisTitleInput').value.trim();
     const blockElements = document.querySelectorAll('#analysisBlocksContainer .block-wrapper');
     const blocks = Array.from(blockElements).map(wrapper => ({
         id: parseInt(wrapper.querySelector('.block-content-editor').dataset.id),
-        content: wrapper.querySelector('.block-content-editor').innerHTML,
+        content: getEditorHTML(wrapper.querySelector('.block-content-editor')),
         sideNote: wrapper.dataset.sidenote || ''
     }));
 
@@ -227,12 +233,19 @@ export function saveAnalysis() {
         return;
     }
 
+    // Imagens base64 (antigas ou do fallback) sobem para o Storage ao salvar
+    for (const block of blocks) {
+        block.content = (await externalizeImages(block.content)).html;
+    }
+
     if (state.currentAnalysisId) {
         const idx = state.analyses.findIndex(a => a.id === state.currentAnalysisId);
         if (idx !== -1) {
+            const before = structuredClone(state.analyses[idx]);
             state.analyses[idx].title = title;
             state.analyses[idx].blocks = blocks;
             upsertAnalysis(state.analyses[idx]);
+            recordAnalysisEdited(before, state.analyses[idx]);
         }
     } else {
         const newAnalysis = {
@@ -243,6 +256,7 @@ export function saveAnalysis() {
         };
         state.analyses.push(newAnalysis);
         upsertAnalysis(newAnalysis);
+        recordAnalysisCreated(newAnalysis);
     }
 
     saveAnalyses();
@@ -255,9 +269,11 @@ export function saveAnalysis() {
  */
 export function deleteAnalysis(id) {
     if (confirm('Tem certeza que deseja deletar esta análise?')) {
+        const analysis = state.analyses.find(a => a.id === id);
         state.analyses = state.analyses.filter(a => a.id !== id);
         saveAnalyses();
         removeAnalysis(id);
+        if (analysis) recordAnalysisDeleted(analysis);
         renderAnalysisBlocks();
     }
 }

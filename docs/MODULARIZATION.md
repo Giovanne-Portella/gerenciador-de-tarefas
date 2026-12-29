@@ -99,6 +99,8 @@ armazenador-de-notas/
 
 ## Próximos Passos
 
+> Todos os itens abaixo foram implementados na branch `feat/backlog-20-31` (issues #20 a #31). O detalhe de cada um, com as migrações opcionais e os fallbacks, está no PR e no README.
+
 ### Prioridade Alta
 
 1. **Testes End-to-End**

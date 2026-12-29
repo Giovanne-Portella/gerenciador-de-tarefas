@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8" /><title>Harness richtext</title></head>
+<body>
+    <div id="ed" contenteditable="true" style="min-height:100px;border:1px solid #ccc"></div>
+    <div id="ro" contenteditable="false">somente leitura</div>
+    <script type="module">
+        import * as rt from '/js/richtext.js';
+        rt.initRichText('#ed, #ro');
+        window.rt = rt;
+        window.harnessReady = true;
+    </script>
+</body>
+</html>

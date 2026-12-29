@@ -5,6 +5,7 @@
 import { supabase } from './supabase.js';
 import { DEFAULT_COLUMNS } from './utils.js';
 import { cacheGet, cacheSet, cacheInvalidate } from './cache.js';
+import { seedKnownStatuses, rememberStatus, trackNoteSaved, trackNoteDeleted } from './events.js';
 
 const state = {
     notes: [],
@@ -28,14 +29,61 @@ export default state;
 function mapNoteFromDb(n) {
     return {
         id: n.id,
+        ownerId: n.user_id,
         title: n.title,
         content: n.content || '',
         group: n.group_name || '',
         color: n.color || 'gray',
         status: n.status || 'to-do',
+        tags: Array.isArray(n.tags) ? n.tags : [],
         reminderAt: n.reminder_at || null,
-        createdAt: n.created_at
+        createdAt: n.created_at,
+        updatedAt: n.updated_at || n.created_at
     };
+}
+
+/* =========================================
+   Tags — coluna notes.tags (docs/TAGS_MIGRATION.sql)
+   Sem a coluna, as tags ficam no localStorage deste navegador
+   ========================================= */
+
+let tagsColumn = null; // null = ainda não sabemos; true/false depois da 1ª leitura ou gravação
+
+function localTagsKey() {
+    return `noteTags:${state.user?.id}`;
+}
+
+function readLocalTags() {
+    try { return JSON.parse(localStorage.getItem(localTagsKey())) || {}; } catch { return {}; }
+}
+
+function writeLocalTags(noteId, tags) {
+    const all = readLocalTags();
+    if (tags && tags.length) all[noteId] = tags;
+    else delete all[noteId];
+    try { localStorage.setItem(localTagsKey(), JSON.stringify(all)); } catch { /* storage cheio */ }
+}
+
+function isMissingColumn(error, column) {
+    return ['PGRST204', '42703'].includes(error?.code) && String(error?.message || '').includes(column);
+}
+
+/** Depois que a migração roda, as tags guardadas no navegador sobem para o banco */
+async function syncLocalTagsToDb(notes) {
+    const local = readLocalTags();
+    if (!Object.keys(local).length) return;
+    for (const note of notes) {
+        if (local[note.id] && !note.tags.length) {
+            const { error } = await supabase.from('notes').update({ tags: local[note.id] }).eq('id', note.id);
+            if (error) return;
+            note.tags = local[note.id];
+        }
+    }
+    localStorage.removeItem(localTagsKey());
+}
+
+function warnTagsFallback() {
+    console.warn('[tags] A coluna notes.tags não existe: as tags ficam só neste navegador. Rode docs/TAGS_MIGRATION.sql no Supabase.');
 }
 
 function mapAnalysisFromDb(a) {
@@ -103,8 +151,20 @@ async function _fetchAndCache(user) {
         supabase.from('columns').select('*').order('position', { ascending: true })
     ]);
 
+    // Coluna de tags: se as linhas não trazem "tags", a migração não rodou
+    if (notesRes.data?.length) {
+        tagsColumn = 'tags' in notesRes.data[0];
+        if (!tagsColumn) warnTagsFallback();
+    }
+
     // Notas compartilhadas
     let allNotes = (notesRes.data || []).map(mapNoteFromDb);
+    if (tagsColumn === false) {
+        const localTags = readLocalTags();
+        allNotes.forEach(n => { n.tags = localTags[n.id] || []; });
+    } else if (tagsColumn === true) {
+        await syncLocalTagsToDb(allNotes);
+    }
     const shares = sharesRes.data || [];
     if (shares.length > 0) {
         const sharedIds = shares.map(s => s.note_id);
@@ -145,12 +205,99 @@ function _applyLoadedData(user, notes, analyses, columns) {
     }
 
     // Marcar notas compartilhadas
-    const doneColIds = new Set(state.columns.filter(c => c.isDone).map(c => c.id));
     for (const note of state.notes) {
-        if (note.isShared) {
-            note.isSharedCompleted = doneColIds.has(note.status);
-            note.status = 'compartilhadas';
-        }
+        if (note.isShared) markShared(note);
+    }
+
+    // Base para registrar troca de coluna (dashboard de produtividade)
+    seedKnownStatuses(state.notes);
+}
+
+/**
+ * Nota compartilhada fica na coluna "Compartilhadas" do destinatário; a coluna
+ * real (do dono) vai em sharedStatus para ser preservada ao salvar.
+ */
+function markShared(note) {
+    if (note.sharedStatus === undefined) note.sharedStatus = note.status;
+    const doneColIds = new Set(state.columns.filter(c => c.isDone).map(c => c.id));
+    note.isSharedCompleted = doneColIds.has(note.sharedStatus);
+    note.status = 'compartilhadas';
+}
+
+/* =========================================
+   Mudanças remotas (Realtime / polling) — usadas por js/realtime.js
+   ========================================= */
+
+function noteFingerprint(note) {
+    return JSON.stringify([note.title, note.content, note.group, note.color, note.status, note.sharedStatus,
+        note.isSharedCompleted, note.reminderAt, note.tags]);
+}
+
+/**
+ * Aplica no estado uma linha de notes vinda do Realtime (minha ou compartilhada comigo).
+ * @returns {boolean} se algo mudou
+ */
+export function applyRemoteNote(row) {
+    if (!row?.id || !state.user) return false;
+    const idx = state.notes.findIndex(n => n.id === row.id);
+    const existing = idx >= 0 ? state.notes[idx] : null;
+    const note = mapNoteFromDb(row);
+    if (tagsColumn === false || !('tags' in row)) note.tags = existing?.tags || [];
+    if (row.user_id !== state.user.id) {
+        note.isShared = true;
+        markShared(note);
+    }
+    if (existing && noteFingerprint(existing) === noteFingerprint(note)) return false;
+    rememberStatus(note);
+    if (idx >= 0) state.notes[idx] = note;
+    else state.notes.push(note);
+    cacheInvalidate('notes', state.user.id);
+    return true;
+}
+
+/** Remove uma nota do estado (apagada pelo dono ou compartilhamento desfeito) */
+export function removeNoteLocal(noteId) {
+    const before = state.notes.length;
+    state.notes = state.notes.filter(n => n.id !== noteId);
+    if (state.notes.length === before) return false;
+    cacheInvalidate('notes', state.user.id);
+    return true;
+}
+
+/**
+ * Relê só as notas compartilhadas comigo (fallback do Realtime e ao voltar para a aba).
+ * @returns {Promise<boolean>} se algo mudou
+ */
+export async function refreshSharedNotes() {
+    if (!state.user) return false;
+    const { data: shares, error } = await supabase.from('note_shares').select('note_id').eq('user_id', state.user.id);
+    if (error) return false;
+    const ids = (shares || []).map(s => s.note_id);
+    let rows = [];
+    if (ids.length) {
+        const res = await supabase.from('notes').select('*').in('id', ids).order('created_at', { ascending: true });
+        if (res.error) return false;
+        rows = (res.data || []).filter(r => r.user_id !== state.user.id);
+    }
+    const before = state.notes.filter(n => n.isShared).map(noteFingerprint).join('|');
+    const keepTags = new Map(state.notes.filter(n => n.isShared).map(n => [n.id, n.tags]));
+    const shared = rows.map(row => {
+        const note = { ...mapNoteFromDb(row), isShared: true };
+        if (!('tags' in row)) note.tags = keepTags.get(row.id) || [];
+        markShared(note);
+        return note;
+    });
+    const after = shared.map(noteFingerprint).join('|');
+    if (before === after && shared.every(n => state.notes.some(m => m.id === n.id))) return false;
+    state.notes = [...state.notes.filter(n => !n.isShared), ...shared];
+    cacheInvalidate('notes', state.user.id);
+    return true;
+}
+
+/** Cria a coluna "Compartilhadas" se chegou a primeira nota compartilhada */
+export async function ensureSharedColumnIfNeeded() {
+    if (state.notes.some(n => n.isShared) && !state.columns.some(c => c.id === 'compartilhadas')) {
+        await ensureSharedColumn(state.user.id);
     }
 }
 
@@ -273,18 +420,36 @@ export function saveAnalyses() {}
    CRUD — Operações específicas no Supabase
    ========================================= */
 
-export async function upsertNote(note) {
-    const { error } = await supabase.from('notes').upsert({
+function noteToRow(note, withTags) {
+    const row = {
         id: note.id,
-        user_id: state.user.id,
+        // Nota compartilhada continua do dono e na coluna dele
+        user_id: note.isShared ? note.ownerId : state.user.id,
         title: note.title,
         content: note.content,
         group_name: note.group,
         color: note.color,
-        status: note.status,
+        status: note.isShared ? note.sharedStatus : note.status,
         reminder_at: note.reminderAt || null,
         created_at: note.createdAt
-    });
+    };
+    if (withTags) row.tags = note.tags || [];
+    return row;
+}
+
+export async function upsertNote(note) {
+    const withTags = tagsColumn !== false;
+    let { error } = await supabase.from('notes').upsert(noteToRow(note, withTags));
+    if (error && withTags && isMissingColumn(error, 'tags')) {
+        tagsColumn = false;
+        warnTagsFallback();
+        ({ error } = await supabase.from('notes').upsert(noteToRow(note, false)));
+    }
+    if (!error && tagsColumn === false) writeLocalTags(note.id, note.tags);
+    if (!error) {
+        if (!note.isShared) note.updatedAt = new Date().toISOString();
+        trackNoteSaved(state.user.id, note);
+    }
     if (error) {
         console.error('Erro ao salvar nota:', error);
         const { showToast } = await import('./utils.js');
@@ -297,7 +462,11 @@ export async function upsertNote(note) {
 export async function removeNote(noteId) {
     const { error } = await supabase.from('notes').delete().eq('id', noteId);
     if (error) console.error('Erro ao deletar nota:', error);
-    else cacheInvalidate('notes', state.user.id);
+    else {
+        cacheInvalidate('notes', state.user.id);
+        if (tagsColumn === false) writeLocalTags(noteId, []);
+        trackNoteDeleted(state.user.id, noteId);
+    }
 }
 
 export async function upsertAnalysis(analysis) {

@@ -7,16 +7,23 @@ import { renderColumns, updateStats } from './render.js';
 import { selectNoteColor } from './editor.js';
 import { showToast } from './utils.js';
 import { supabase } from './supabase.js';
+import { getEditorHTML } from './richtext.js';
+import { externalizeImages } from './storage.js';
+import { setEditorTags, getEditorTags, renderTagList } from './tags-ui.js';
+import { recordNoteCreated, recordNoteEdited, recordNoteMoved, recordNoteDeleted, fetchSharesForUndo } from './undo.js';
+import { flushMarkdown, discardMarkdown } from './markdown-mode.js';
 
 /**
  * Abre modal de criação de nova nota
  */
 export function openCreateModal() {
     state.selectedNoteId = null;
+    discardMarkdown(document.getElementById('modalContentEditor'));
     document.getElementById('modalTitle').textContent = 'Criar Nova Nota';
     document.getElementById('modalTitleInput').value = '';
     document.getElementById('modalContentEditor').innerHTML = '';
     document.getElementById('modalGroupInput').value = '';
+    setEditorTags([]);
     document.getElementById('reminderToggle').checked = false;
     document.getElementById('reminderDatetime').style.display = 'none';
     document.getElementById('reminderDatetime').value = '';
@@ -57,9 +64,10 @@ export function closeModal() {
  * Salva nota (cria ou atualiza)
  */
 export async function saveNote() {
+    flushMarkdown(document.getElementById('noteModal'));
     const title = document.getElementById('modalTitleInput').value;
-    const content = document.getElementById('modalContentEditor').innerHTML;
     const group = document.getElementById('modalGroupInput').value;
+    const tags = getEditorTags();
     const color = document.querySelector('.color-option.active')?.dataset.color || 'gray';
     const statusSelect = document.getElementById('modalStatusSelect');
     const status = statusSelect ? statusSelect.value : (state.columns[0]?.id || 'to-do');
@@ -72,16 +80,22 @@ export async function saveNote() {
         return;
     }
 
+    // Imagens base64 (antigas ou do fallback) sobem para o Storage ao salvar
+    const { html: content } = await externalizeImages(getEditorHTML(document.getElementById('modalContentEditor')));
+
     if (state.selectedNoteId) {
         const note = state.notes.find(n => n.id === state.selectedNoteId);
         if (note) {
+            const before = structuredClone(note);
             note.title = title;
             note.content = content;
             note.group = group;
+            note.tags = tags;
             note.color = color;
-            note.status = status;
+            if (!note.isShared) note.status = status; // compartilhada fica em "Compartilhadas"
             note.reminderAt = reminderAt;
             await upsertNote(note);
+            recordNoteEdited(before, note);
         }
     } else {
         const newNote = {
@@ -89,6 +103,7 @@ export async function saveNote() {
             title,
             content,
             group,
+            tags,
             color,
             status,
             reminderAt,
@@ -96,6 +111,7 @@ export async function saveNote() {
         };
         state.notes.push(newNote);
         await upsertNote(newNote);
+        recordNoteCreated(newNote);
     }
 
     saveNotes();
@@ -113,6 +129,7 @@ export function viewNote(id) {
         document.getElementById('viewModalTitle').textContent = state.selectedNoteForView.title;
         document.getElementById('viewModalContent').innerHTML = state.selectedNoteForView.content;
         document.getElementById('viewModalGroup').textContent = state.selectedNoteForView.group || 'N/A';
+        renderTagList(document.getElementById('viewModalTags'), state.selectedNoteForView.tags);
         document.getElementById('viewModalDate').textContent = new Date(state.selectedNoteForView.createdAt).toLocaleDateString();
         const sharedBadge = document.getElementById('viewSharedBadge');
         if (sharedBadge) {
@@ -146,10 +163,12 @@ export function editNote() {
         return;
     }
     state.selectedNoteId = state.selectedNoteForView.id;
+    discardMarkdown(document.getElementById('modalContentEditor'));
     document.getElementById('modalTitle').textContent = 'Editar Nota';
     document.getElementById('modalTitleInput').value = state.selectedNoteForView.title;
     document.getElementById('modalContentEditor').innerHTML = state.selectedNoteForView.content;
     document.getElementById('modalGroupInput').value = state.selectedNoteForView.group;
+    setEditorTags(state.selectedNoteForView.tags);
     selectNoteColor(state.selectedNoteForView.color);
     populateStatusSelect(state.selectedNoteForView.status);
     // Reminder
@@ -181,6 +200,7 @@ export function toggleComplete(id) {
     const doneColumns = state.columns.filter(c => c.isDone);
     const notDoneColumns = state.columns.filter(c => !c.isDone);
     const isDone = doneColumns.some(c => c.id === note.status);
+    const fromStatus = note.status;
 
     if (isDone && notDoneColumns.length > 0) {
         note.status = notDoneColumns[0].id;
@@ -189,6 +209,7 @@ export function toggleComplete(id) {
     }
     saveNotes();
     upsertNote(note);
+    recordNoteMoved(note, fromStatus, note.status);
     renderColumns();
 }
 
@@ -217,12 +238,14 @@ export async function deleteNote(id) {
         return;
     }
 
-    if (confirm('Tem certeza que deseja excluir esta nota? A ação não poderá ser desfeita.')) {
+    if (confirm('Tem certeza que deseja excluir esta nota?')) {
+        const shares = await fetchSharesForUndo(id);
         state.notes = state.notes.filter(n => n.id !== id);
         saveNotes();
-        removeNote(id);
+        await removeNote(id);
+        recordNoteDeleted(note, shares);
         renderColumns();
-        showToast('Nota excluída.', 'info');
+        showToast('Nota excluída. Ctrl+Z para desfazer.', 'info');
     }
 }
 

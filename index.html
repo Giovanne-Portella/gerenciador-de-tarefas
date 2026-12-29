@@ -12,6 +12,19 @@
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="favicon.png" />
 
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#3b82f6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tarefas" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+
     <!-- CSS Modular -->
     <link rel="stylesheet" href="css/variables.css" />
     <link rel="stylesheet" href="css/base.css" />
@@ -19,6 +32,10 @@
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/editor.css" />
     <link rel="stylesheet" href="css/modal.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <link rel="stylesheet" href="css/custom-theme.css" />
+    <link rel="stylesheet" href="css/a11y.css" />
+    <link rel="stylesheet" href="css/pwa.css" />
     <link rel="stylesheet" href="css/responsive.css" />
 </head>
 <body>
@@ -28,6 +45,12 @@
         if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
         var st = localStorage.getItem('selectedTheme');
         if (st) document.body.classList.add(st);
+        if (st === 'theme-custom' && localStorage.getItem('customThemeCSS')) {
+            var cts = document.createElement('style');
+            cts.id = 'customThemeStyle';
+            cts.textContent = localStorage.getItem('customThemeCSS');
+            document.head.appendChild(cts);
+        }
     </script>
 
     <!-- ========== LOADING (enquanto verifica auth e carrega dados) ========== -->
@@ -42,6 +65,9 @@
     <!-- ========== CONTEÚDO DO APP (oculto até autenticar) ========== -->
     <div id="appContent" style="display: none;">
 
+    <a href="#columnsContainer" class="skip-link">Pular para as notas</a>
+    <p id="cardKeyboardHelp" class="sr-only">Enter abre a nota. Setas para cima e para baixo navegam na coluna, para os lados vão para a coluna vizinha. Alt com seta para a esquerda ou para a direita move a nota de coluna. Delete exclui.</p>
+
     <!-- Pull to refresh indicator -->
     <div id="pullRefreshIndicator" class="pull-refresh-indicator">
         <span class="pull-refresh-spinner"></span>
@@ -52,8 +78,12 @@
     <header class="header">
         <h1>📝 Tarefas &amp; Análises</h1>
         <div class="header-controls">
+            <div class="undo-redo-group" role="group" aria-label="Desfazer e refazer">
+                <button class="btn-icon" id="undoBtn" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer (Ctrl+Z)" disabled>↶</button>
+                <button class="btn-icon" id="redoBtn" type="button" title="Refazer (Ctrl+Y)" aria-label="Refazer (Ctrl+Y)" disabled>↷</button>
+            </div>
             <div class="theme-toggle-group">
-                <select id="themeSelector">
+                <select id="themeSelector" aria-label="Tema de cores">
                     <option value="">Tema Padrão</option>
                     <option value="theme-blue">Tema Azul</option>
                     <option value="theme-green">Tema Verde</option>
@@ -63,6 +93,7 @@
                 </select>
                 <button class="btn-icon" id="darkModeToggle" title="Alternar modo escuro">🌙</button>
             </div>
+            <button class="btn-icon" id="installAppBtn" type="button" title="Instalar o app neste aparelho" hidden>📲</button>
             <div class="user-profile-group">
                 <img id="userAvatar" class="user-avatar" alt="Avatar" />
                 <span id="userName" class="user-name"></span>
@@ -73,9 +104,10 @@
 
     <!-- ========== MOBILE: Ações rápidas + Collapsibles ========== -->
     <div class="mobile-only">
-        <div class="mobile-actions">
+        <div class="mobile-actions" role="toolbar" aria-label="Ações rápidas">
             <button onclick="openFriendsModal()" title="Amigos">👥</button>
             <button onclick="openAnalysisPanel()" title="Acessar Análises">📊</button>
+            <button onclick="openDashboard()" title="Produtividade">📈</button>
             <button onclick="window.location.href='mindmap.html'" title="Mapa Mental">🗺️</button>
             <button onclick="window.location.href='docs.html'" title="Documentação">📄</button>
             <button onclick="showPDFExportModal()" title="Exportar PDF">🖨️</button>
@@ -116,6 +148,7 @@
             <div class="control-group">
                 <button class="success" onclick="openCreateModal()">➕ Criar Nota</button>
                 <button class="secondary" onclick="openAnalysisPanel()">📊 Acessar Análises</button>
+                <button class="secondary" onclick="openDashboard()">📈 Produtividade</button>
                 <button class="secondary" onclick="window.location.href='mindmap.html'">🗺️ Mapa Mental</button>
                 <button class="secondary" onclick="window.location.href='docs.html'">📄 Documentação</button>
                 <button class="secondary" onclick="openFriendsModal()">👥 Amigos</button>
@@ -130,7 +163,7 @@
     </div>
 
     <!-- ========== COLUNAS KANBAN ========== -->
-    <div class="columns-container" id="columnsContainer"></div>
+    <main class="columns-container" id="columnsContainer" tabindex="-1" aria-label="Quadro de notas"></main>
 
     <!-- ========== MODAL: Criar/Editar Nota ========== -->
     <div class="modal" id="noteModal">
@@ -141,7 +174,7 @@
             </div>
             <div class="modal-body">
                 <!-- Toolbar de formatação -->
-                <div class="formatting-toolbar">
+                <div class="formatting-toolbar" role="toolbar" aria-label="Formatação do texto">
                     <div class="toolbar-group">
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('bold')" title="Negrito" type="button"><strong>B</strong></button>
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('italic')" title="Itálico" type="button"><em>I</em></button>
@@ -149,7 +182,7 @@
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('strikeThrough')" title="Riscado" type="button"><s>S</s></button>
                     </div>
                     <div class="toolbar-group">
-                        <select class="toolbar-select" onchange="changeTextSize(this.value); this.value='';">
+                        <select class="toolbar-select" onchange="changeTextSize(this.value); this.value='';" aria-label="Tamanho do texto">
                             <option value="">Tamanho</option>
                             <option value="12px">12px</option>
                             <option value="14px">14px</option>
@@ -158,7 +191,7 @@
                             <option value="20px">20px</option>
                             <option value="24px">24px</option>
                         </select>
-                        <select class="toolbar-select" onchange="formatText('fontName', this.value)">
+                        <select class="toolbar-select" onchange="formatText('fontName', this.value)" aria-label="Fonte">
                             <option value="">Fonte</option>
                             <option value="Arial">Arial</option>
                             <option value="Times New Roman">Times</option>
@@ -183,14 +216,25 @@
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('createLink', prompt('URL do link:'))" title="Criar link">🔗</button>
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('removeFormat')" title="Remover formatação">🚫</button>
                     </div>
+                    <div class="toolbar-group">
+                        <button class="toolbar-btn md-toggle" onclick="toggleNoteMarkdown(this)" title="Alternar entre rich text e Markdown" aria-pressed="false" type="button">MD</button>
+                    </div>
                 </div>
 
-                <input id="modalTitleInput" placeholder="Título da nota..." required type="text" />
-                <div class="rich-editor" contenteditable="true" id="modalContentEditor"></div>
-                <input id="modalGroupInput" placeholder="Grupo (opcional)" type="text" />
+                <input id="modalTitleInput" placeholder="Título da nota..." required type="text" aria-label="Título da nota" />
+                <div class="rich-editor" contenteditable="true" id="modalContentEditor" role="textbox" aria-multiline="true" aria-label="Conteúdo da nota"></div>
+                <input id="modalGroupInput" placeholder="Grupo (opcional)" type="text" aria-label="Grupo" />
+
+                <!-- Tags -->
+                <div class="tag-editor">
+                    <div class="tag-chips" id="noteTagChips"></div>
+                    <input id="noteTagInput" type="text" placeholder="Tags (Enter ou vírgula para adicionar)" autocomplete="off"
+                        role="combobox" aria-label="Adicionar tag" aria-autocomplete="list" aria-expanded="false" aria-controls="noteTagSuggestions" />
+                    <ul class="tag-suggestions" id="noteTagSuggestions" role="listbox" aria-label="Tags existentes" hidden></ul>
+                </div>
 
                 <!-- Status (coluna) -->
-                <select id="modalStatusSelect" class="form-select"></select>
+                <select id="modalStatusSelect" class="form-select" aria-label="Coluna da nota"></select>
 
                 <!-- Lembrete -->
                 <div class="reminder-section">
@@ -198,13 +242,13 @@
                         <input type="checkbox" id="reminderToggle" onchange="toggleReminderInput(this.checked)" />
                         🔔 Lembrete
                     </label>
-                    <input type="datetime-local" id="reminderDatetime" class="reminder-datetime" style="display:none;" />
+                    <input type="datetime-local" id="reminderDatetime" class="reminder-datetime" style="display:none;" aria-label="Data e hora do lembrete" />
                 </div>
 
                 <!-- Paleta de cores da nota -->
                 <div class="note-color-section">
                     <label class="section-label">Cor da Nota</label>
-                    <div class="color-palette">
+                    <div class="color-palette" role="group" aria-label="Cor da nota">
                         <div class="color-option" data-color="blue" onclick="selectNoteColor('blue')" style="background:#3b82f6;" title="Azul"></div>
                         <div class="color-option" data-color="green" onclick="selectNoteColor('green')" style="background:#10b981;" title="Verde"></div>
                         <div class="color-option" data-color="red" onclick="selectNoteColor('red')" style="background:#ef4444;" title="Vermelho"></div>
@@ -244,6 +288,7 @@
                 <div id="viewModalContent" class="view-content"></div>
                 <div class="note-meta view-meta">
                     <span>Grupo: <span class="note-group" id="viewModalGroup"></span></span>
+                    <span class="note-tags" id="viewModalTags"></span>
                     <span>Criado: <span id="viewModalDate"></span></span>
                     <span id="viewSharedBadge" class="shared-badge" style="display:none">🤝 Compartilhada</span>
                 </div>
@@ -263,6 +308,23 @@
                 </div>
             </div>
             <div id="analysisList" class="analysis-container"></div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL: Dashboard de Produtividade ========== -->
+    <div class="modal" id="dashboardModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">📈 Produtividade</h2>
+                <button class="close-modal" onclick="closeDashboard()" type="button">&times;</button>
+            </div>
+            <div class="modal-body dash-root">
+                <div class="dash-filters">
+                    <label for="dashboardPeriod">Período</label>
+                    <select id="dashboardPeriod"></select>
+                </div>
+                <div id="dashboardContent" class="dash-content"></div>
+            </div>
         </div>
     </div>
 
@@ -293,7 +355,7 @@
                 <button class="close-modal" onclick="closeAnalysisEditModal()">&times;</button>
             </div>
             <div class="modal-body">
-                <input id="analysisTitleInput" placeholder="Título da Análise..." required type="text" />
+                <input id="analysisTitleInput" placeholder="Título da Análise..." required type="text" aria-label="Título da análise" />
                 <div id="analysisBlocksContainer"></div>
                 <div class="analysis-add-block">
                     <button class="secondary" onclick="addAnalysisBlock()">➕ Adicionar Novo Bloco</button>
@@ -345,7 +407,7 @@
             </div>
             <div class="modal-body">
                 <input type="hidden" id="sideNoteBlockId" />
-                <textarea id="sideNoteTextarea" placeholder="Digite sua anotação aqui..."></textarea>
+                <textarea id="sideNoteTextarea" placeholder="Digite sua anotação aqui..." aria-label="Anotação do bloco"></textarea>
                 <div class="modal-actions">
                     <button class="danger" onclick="deleteSideNote()" type="button">Excluir</button>
                     <button class="success" onclick="saveSideNote()" type="button">Salvar Anotação</button>
@@ -378,6 +440,8 @@
                         <button class="theme-option" data-theme="theme-red" onclick="selectThemeMobile('theme-red')">❤️ Vermelho</button>
                         <button class="theme-option" data-theme="theme-orange" onclick="selectThemeMobile('theme-orange')">🧡 Laranja</button>
                         <button class="theme-option" data-theme="theme-purple" onclick="selectThemeMobile('theme-purple')">💜 Roxo</button>
+                        <button class="theme-option" data-theme="theme-custom" onclick="selectThemeMobile('theme-custom')">🎨 Personalizado</button>
+                        <button class="theme-option" onclick="openCustomThemeModal()">✏️ Criar ou editar</button>
                     </div>
                 </div>
             </div>
@@ -394,7 +458,7 @@
                 <button class="close-modal" onclick="closeColumnModal()" type="button">&times;</button>
             </div>
             <div class="modal-body">
-                <input id="columnTitleInput" placeholder="Nome da coluna..." type="text" />
+                <input id="columnTitleInput" placeholder="Nome da coluna..." type="text" aria-label="Nome da coluna" />
                 <label class="checkbox-label">
                     <input type="checkbox" id="columnIsDone" />
                     Coluna de conclusão (conta como concluída nas estatísticas)
@@ -456,7 +520,7 @@
                 <div class="friend-search-section">
                     <label class="section-label">Enviar solicitação</label>
                     <div class="friend-search-row">
-                        <input type="email" id="friendSearchInput" placeholder="Email do usuário..." />
+                        <input type="email" id="friendSearchInput" placeholder="Email do usuário..." aria-label="Email do usuário" />
                         <button class="success" onclick="searchFriend()">Buscar</button>
                     </div>
                     <div id="friendSearchResults"></div>

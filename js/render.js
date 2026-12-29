@@ -4,6 +4,12 @@
 
 import state, { saveNotes, upsertNote } from './state.js';
 import { showToast } from './utils.js';
+import { filterNotes, sortNotes, noteSearchText, SORT_OPTIONS } from './lib/search.js';
+import { renderTagList, renderTagFilterBars, clearTagFilter } from './tags-ui.js';
+import { recordNoteMoved } from './undo.js';
+import { announce } from './a11y.js';
+
+const SORT_STORAGE_KEY = 'notesSort';
 
 /**
  * Gera o HTML das estatísticas usando data-stat para evitar IDs duplicados
@@ -34,14 +40,25 @@ function generateStatsHTML() {
 }
 
 /**
- * Gera o HTML dos filtros
+ * Gera o HTML dos filtros (busca + grupo + coluna + ordenação)
  */
 function generateFiltersHTML() {
+    const savedSort = localStorage.getItem(SORT_STORAGE_KEY) || 'created-asc';
+    const sortOptions = SORT_OPTIONS
+        .map(o => `<option value="${o.value}"${o.value === savedSort ? ' selected' : ''}>${o.label}</option>`)
+        .join('');
     return `
-        <input class="keyword-filter" placeholder="🔍 Buscar notas..." type="text"/>
-        <select class="group-filter">
+        <input class="keyword-filter" placeholder='🔍 Buscar no título e no conteúdo ("frase exata", -excluir)' type="search" aria-label="Buscar notas"/>
+        <select class="group-filter" aria-label="Filtrar por grupo">
             <option value="">Todos os grupos</option>
         </select>
+        <select class="status-filter" aria-label="Filtrar por coluna">
+            <option value="">Todas as colunas</option>
+        </select>
+        <select class="sort-filter" aria-label="Ordenar notas">${sortOptions}</select>
+        <button type="button" class="secondary clear-filters" hidden>Limpar filtros</button>
+        <span class="filter-summary" role="status" aria-live="polite"></span>
+        <div class="tag-filter-bar" role="group" aria-label="Filtrar por tags" hidden></div>
     `;
 }
 
@@ -75,8 +92,71 @@ export function setupFilters() {
     document.querySelectorAll('.keyword-filter').forEach(input => {
         input.addEventListener('input', renderColumns);
     });
-    document.querySelectorAll('.group-filter').forEach(select => {
+    document.querySelectorAll('.group-filter, .status-filter').forEach(select => {
         select.addEventListener('change', renderColumns);
+    });
+    document.querySelectorAll('.sort-filter').forEach(select => {
+        select.addEventListener('change', () => {
+            localStorage.setItem(SORT_STORAGE_KEY, select.value);
+            document.querySelectorAll('.sort-filter').forEach(other => { other.value = select.value; });
+            renderColumns();
+        });
+    });
+    document.querySelectorAll('.clear-filters').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const container = btn.parentElement;
+            container.querySelector('.keyword-filter').value = '';
+            container.querySelector('.group-filter').value = '';
+            container.querySelector('.status-filter').value = '';
+            clearTagFilter();
+            renderColumns();
+        });
+    });
+    window.addEventListener('tagFilterChanged', renderColumns);
+}
+
+/* Texto pesquisável por nota, recalculado só quando a nota muda */
+const searchTextCache = new Map();
+
+function cachedSearchText(note) {
+    const key = [note.title, note.group, (note.tags || []).join(','), note.content].join('\u0000');
+    const hit = searchTextCache.get(note.id);
+    if (hit && hit.key === key) return hit.text;
+    const text = noteSearchText(note);
+    searchTextCache.set(note.id, { key, text });
+    return text;
+}
+
+/** Container de filtros visível (desktop ou mobile) */
+function visibleFiltersContainer() {
+    const desktopFilters = document.getElementById('filtersGroup');
+    const mobileFilters = document.getElementById('filtersGroupMobile');
+    return desktopFilters.offsetParent ? desktopFilters : mobileFilters;
+}
+
+/** Critérios atuais dos filtros visíveis */
+export function getFilterCriteria() {
+    const container = visibleFiltersContainer();
+    return {
+        query: container.querySelector('.keyword-filter')?.value || '',
+        group: container.querySelector('.group-filter')?.value || '',
+        status: container.querySelector('.status-filter')?.value || '',
+        sort: container.querySelector('.sort-filter')?.value || 'created-asc',
+        ...(state.tagFilter || { tags: [], tagMode: 'all' })
+    };
+}
+
+function refreshSelectOptions(selector, placeholder, options) {
+    document.querySelectorAll(selector).forEach(selectEl => {
+        const currentValue = selectEl.value;
+        selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+        options.forEach(({ value, label }) => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = label;
+            selectEl.appendChild(option);
+        });
+        selectEl.value = options.some(o => o.value === currentValue) ? currentValue : '';
     });
 }
 
@@ -90,6 +170,12 @@ export function createNoteCard(note) {
     card.className = `note-card ${isDone ? 'completed' : ''}`;
     card.dataset.id = note.id;
     card.dataset.color = note.color;
+
+    // Teclado e leitor de tela: card focável, Enter abre, setas navegam (setupCardKeyboard)
+    card.tabIndex = 0;
+    card.setAttribute('role', 'article');
+    card.setAttribute('aria-label', [note.title, isDone ? 'concluída' : '', note.isShared ? 'compartilhada' : ''].filter(Boolean).join(', '));
+    card.setAttribute('aria-describedby', 'cardKeyboardHelp');
 
     // Notas compartilhadas não podem ser arrastadas pelo destinatário
     if (note.isShared) {
@@ -147,6 +233,14 @@ export function createNoteCard(note) {
     noteContent.innerHTML = note.content;
     card.appendChild(noteContent);
 
+    // Tags (clicar filtra por elas)
+    if (note.tags && note.tags.length) {
+        const tagRow = document.createElement('div');
+        tagRow.className = 'note-tags';
+        renderTagList(tagRow, note.tags, { clickable: true });
+        card.appendChild(tagRow);
+    }
+
     // Meta
     const noteMeta = document.createElement('div');
     noteMeta.className = 'note-meta';
@@ -175,30 +269,22 @@ export function renderColumns() {
         }
     });
 
-    // Determinar qual container de filtros está visível
-    const desktopFilters = document.getElementById('filtersGroup');
-    const mobileFilters = document.getElementById('filtersGroupMobile');
-    const visibleContainer = desktopFilters.offsetParent ? desktopFilters : mobileFilters;
+    // Opções de grupo e coluna antes de ler os critérios (mantém a seleção atual)
+    const groups = new Set(state.notes.map(n => n.group).filter(Boolean));
+    refreshSelectOptions('.group-filter', 'Todos os grupos',
+        Array.from(groups).sort().map(g => ({ value: g, label: g })));
+    refreshSelectOptions('.status-filter', 'Todas as colunas',
+        [...state.columns].sort((a, b) => a.position - b.position).map(c => ({ value: c.id, label: c.title })));
 
-    const filterInput = visibleContainer.querySelector('.keyword-filter');
-    const groupFilter = visibleContainer.querySelector('.group-filter');
-
-    const filterText = filterInput ? filterInput.value.toLowerCase() : '';
-    const filterGroup = groupFilter ? groupFilter.value : '';
+    renderTagFilterBars();
+    const criteria = getFilterCriteria();
 
     // Contar por coluna
     const counts = {};
     columnIds.forEach(id => counts[id] = 0);
 
-    // Filtrar e renderizar
-    const filteredNotes = state.notes.filter(note => {
-        const noteContentText = new DOMParser()
-            .parseFromString(note.content, 'text/html')
-            .documentElement.textContent.toLowerCase();
-        const textMatch = !filterText || note.title.toLowerCase().includes(filterText) || noteContentText.includes(filterText);
-        const groupMatch = !filterGroup || note.group === filterGroup;
-        return textMatch && groupMatch;
-    });
+    // Filtrar (busca + grupo + coluna + tags) e ordenar
+    const filteredNotes = sortNotes(filterNotes(state.notes, criteria, cachedSearchText), criteria.sort);
 
     filteredNotes.forEach(note => {
         const column = document.getElementById(`column-${note.status}`);
@@ -211,22 +297,17 @@ export function renderColumns() {
     // Atualizar contadores
     columnIds.forEach(id => {
         const countEl = document.getElementById(`count-${id}`);
-        if (countEl) countEl.textContent = counts[id] || 0;
+        if (countEl) {
+            countEl.textContent = counts[id] || 0;
+            countEl.setAttribute('aria-label', `${counts[id] || 0} nota(s)`);
+        }
     });
 
-    // Atualizar filtros de grupo
-    const groups = new Set(state.notes.map(n => n.group).filter(Boolean));
-    document.querySelectorAll('.group-filter').forEach(selectEl => {
-        const currentValue = selectEl.value;
-        selectEl.innerHTML = '<option value="">Todos os grupos</option>';
-        Array.from(groups).sort().forEach(group => {
-            const option = document.createElement('option');
-            option.value = group;
-            option.textContent = group;
-            selectEl.appendChild(option);
-        });
-        selectEl.value = currentValue;
-    });
+    // Resumo do filtro (lido por leitores de tela) e botão de limpar
+    const active = criteria.query.trim() || criteria.group || criteria.status || criteria.tags.length;
+    const summary = active ? `${filteredNotes.length} de ${state.notes.length} nota(s)` : '';
+    document.querySelectorAll('.filter-summary').forEach(el => { el.textContent = summary; });
+    document.querySelectorAll('.clear-filters').forEach(btn => { btn.hidden = !active; });
 
     updateStats();
 }
@@ -259,6 +340,8 @@ export function setupColumns() {
         const columnEl = document.createElement('div');
         columnEl.className = 'column';
         columnEl.id = `column-${col.id}`;
+        columnEl.setAttribute('role', 'region');
+        columnEl.setAttribute('aria-labelledby', `column-title-${col.id}`);
         columnEl.ondragover = (e) => {
             e.preventDefault();
             const target = e.target.closest('.column');
@@ -276,9 +359,11 @@ export function setupColumns() {
                     document.querySelectorAll('.column').forEach(c => c.classList.remove('drop-zone'));
                     return;
                 }
+                const fromStatus = state.notes[noteIndex].status;
                 state.notes[noteIndex].status = col.id;
                 saveNotes();
                 upsertNote(state.notes[noteIndex]);
+                recordNoteMoved(state.notes[noteIndex], fromStatus, col.id);
                 renderColumns();
             }
             document.querySelectorAll('.column').forEach(c => c.classList.remove('drop-zone'));
@@ -290,10 +375,10 @@ export function setupColumns() {
 
         columnEl.innerHTML = `
             <div class="column-header">
-                <span class="column-title">${col.title}</span>
+                <span class="column-title" id="column-title-${col.id}">${col.title}</span>
                 <div class="column-header-actions">
                     <button class="column-edit-btn" onclick="openColumnModal('${col.id}')" title="Editar coluna">⚙️</button>
-                    <span class="column-count" id="count-${col.id}">0</span>
+                    <span class="column-count" id="count-${col.id}" aria-label="0 notas">0</span>
                 </div>
             </div>
         `;
@@ -306,4 +391,99 @@ export function setupColumns() {
     addColBtn.innerHTML = '<span class="add-column-label">＋ Nova Coluna</span>';
     addColBtn.onclick = () => window.openColumnModal();
     container.appendChild(addColBtn);
+}
+
+/* =========================================
+   Teclado nos cards (alternativa ao arrastar e soltar)
+   Enter/Espaço abre · ↑/↓ navega na coluna · ←/→ vai para a coluna vizinha ·
+   Alt+←/→ move a nota de coluna · Delete exclui
+   ========================================= */
+
+function columnElements() {
+    return [...document.querySelectorAll('#columnsContainer .column:not(.add-column-btn)')];
+}
+
+function focusCard(noteId) {
+    const card = document.querySelector(`.note-card[data-id="${CSS.escape(noteId)}"]`);
+    if (card) card.focus();
+    return !!card;
+}
+
+function focusSiblingCard(card, step) {
+    const cards = [...card.parentElement.querySelectorAll(':scope > .note-card')];
+    const next = cards[cards.indexOf(card) + step];
+    if (next) next.focus();
+}
+
+function focusAdjacentColumn(card, step) {
+    const columns = columnElements();
+    const column = card.closest('.column');
+    const position = [...column.querySelectorAll(':scope > .note-card')].indexOf(card);
+    for (let i = columns.indexOf(column) + step; i >= 0 && i < columns.length; i += step) {
+        const cards = columns[i].querySelectorAll(':scope > .note-card');
+        if (cards.length) {
+            cards[Math.min(position, cards.length - 1)].focus();
+            return;
+        }
+    }
+}
+
+function moveNoteByKeyboard(noteId, step) {
+    const note = state.notes.find(n => n.id === noteId);
+    if (!note) return;
+    if (note.isShared) {
+        showToast('Notas compartilhadas não podem ser movidas.', 'warning');
+        return;
+    }
+    const columns = [...state.columns].filter(c => c.id !== 'compartilhadas').sort((a, b) => a.position - b.position);
+    const target = columns[columns.findIndex(c => c.id === note.status) + step];
+    if (!target) {
+        announce(step > 0 ? 'A nota já está na última coluna.' : 'A nota já está na primeira coluna.');
+        return;
+    }
+    const fromStatus = note.status;
+    note.status = target.id;
+    saveNotes();
+    upsertNote(note);
+    recordNoteMoved(note, fromStatus, target.id);
+    renderColumns();
+    focusCard(noteId);
+    announce(`Nota "${note.title}" movida para ${target.title}.`);
+}
+
+export function setupCardKeyboard() {
+    const container = document.getElementById('columnsContainer');
+    container.addEventListener('keydown', async (e) => {
+        const card = e.target;
+        if (!(card instanceof Element) || !card.matches('.note-card')) return;
+        const id = card.dataset.id;
+        switch (e.key) {
+            case 'Enter':
+            case ' ':
+                e.preventDefault();
+                window.viewNote(id);
+                break;
+            case 'ArrowDown':
+            case 'ArrowUp':
+                e.preventDefault();
+                focusSiblingCard(card, e.key === 'ArrowDown' ? 1 : -1);
+                break;
+            case 'ArrowLeft':
+            case 'ArrowRight': {
+                e.preventDefault();
+                const step = e.key === 'ArrowRight' ? 1 : -1;
+                if (e.altKey) moveNoteByKeyboard(id, step);
+                else focusAdjacentColumn(card, step);
+                break;
+            }
+            case 'Delete': {
+                e.preventDefault();
+                const neighbor = card.nextElementSibling?.matches('.note-card') ? card.nextElementSibling : card.previousElementSibling;
+                const neighborId = neighbor?.matches('.note-card') ? neighbor.dataset.id : null;
+                await window.deleteNote(id);
+                if (!document.contains(card) && neighborId) focusCard(neighborId);
+                break;
+            }
+        }
+    });
 }

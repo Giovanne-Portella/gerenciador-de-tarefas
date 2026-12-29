@@ -15,18 +15,26 @@ Aplicação web Kanban para gerenciamento de notas e análises com mapa mental i
 ## ✨ Funcionalidades
 
 - **Kanban com colunas customizáveis** — Crie, edite, reordene e delete colunas livremente
-- **Rich Text Editor** — Formatação de texto, cores, imagens com resize inline
-- **6 temas + Dark Mode** — Glassmorphism, gradientes e personalização visual
+- **Rich Text Editor** — Formatação de texto, cores, imagens com resize inline, sem `document.execCommand` (Selection/Range + Input Events, desfazer próprio por editor)
+- **Modo Markdown** — Alterna o editor da nota ou do bloco de análise para Markdown com preview ao vivo
+- **Tags** — Tags com autocompletar, chips coloridos e filtro por várias tags (todas ou qualquer)
+- **Pesquisa avançada** — Busca no conteúdo sem acento, "frase exata", -exclusão, filtros de grupo + coluna + tags e ordenação
+- **Desfazer/refazer** — Ctrl+Z / Ctrl+Y para criar, editar, mover e excluir notas e análises
+- **Dashboard de produtividade** — Criadas × concluídas por período, tempo médio em cada coluna e heatmap de atividade
+- **6 temas + Dark Mode + temas personalizados** — Color picker com preview em tempo real e temas salvos
 - **Análises com blocos** — Documentos com blocos rearranjaveis e anotações laterais
 - **Mapa Mental interativo** — Canvas SVG infinito com pan/zoom, nós, conexões bezier, vínculos com notas/análises e exportação PDF Full HD
 - **Push Notifications** — Lembretes nativos com snooze (5/15/30/60 min)
 - **Sistema de amigos** — Busca por email, envio/aceite de solicitações
-- **Compartilhamento de notas** — Compartilhe notas com amigos para visualização colaborativa
+- **Compartilhamento de notas** — Compartilhe notas com amigos; edições chegam na hora via Supabase Realtime
 - **Documentação colaborativa** — Editor rich text completo com sumário (TOC), compartilhamento com amigos (leitura/edição), paste de imagens e auto-save
-- **Exportação PDF e JSON** — Relatórios formatados e backup/restore completo
+- **Exportação PDF** — Relatórios formatados de notas, análises e mapa mental
+- **Imagens no Supabase Storage** — Com fallback para base64 quando o bucket não existe
 - **Cache stale-while-revalidate** — sessionStorage com TTL 2min reduz requisições em navegação e reload
 - **Pull-to-refresh** — Atualização de notas no mobile com gesto nativo
 - **Responsivo** — Funciona em desktop, tablet e mobile (breakpoints 768px / 380px)
+- **PWA** — Instalável, abre offline com os assets em cache (service worker cache-first)
+- **Acessibilidade** — Nomes acessíveis, modais com foco preso, navegação por teclado nos cards (Alt+setas move de coluna) e checagem axe-core nos testes
 - **Login com Google** — Autenticação segura via OAuth 2.0
 
 ## 📸 Preview
@@ -45,6 +53,10 @@ Aplicação web Kanban para gerenciamento de notas e análises com mapa mental i
 | Push | Web Push API + Service Worker |
 | PDF (notas) | jsPDF + html2canvas |
 | PDF (mapa mental) | jsPDF + SVG standalone (canvas 2x) |
+| Tempo real | Supabase Realtime (postgres_changes) |
+| Imagens | Supabase Storage (bucket `note-images`) |
+| PWA | Web App Manifest + Service Worker (cache-first) |
+| Testes | Playwright (E2E com Supabase mockado) + `node --test` + axe-core |
 | Deploy | Netlify (auto-deploy via GitHub) |
 
 ## 🚀 Como rodar localmente
@@ -78,6 +90,12 @@ Crie as tabelas executando os scripts SQL no Supabase Dashboard:
 
 # Documentação colaborativa (documents, document_shares)
 # → Copie o SQL de docs/DOCS_MIGRATION.sql e execute no SQL Editor
+
+# Opcionais (o app funciona sem elas, com fallback):
+# → docs/TAGS_MIGRATION.sql         coluna notes.tags (sem ela, tags ficam no navegador)
+# → docs/STORAGE_MIGRATION.sql      bucket note-images (sem ele, imagens em base64)
+# → docs/REALTIME_MIGRATION.sql     notes/note_shares no Realtime (sem isso, releitura periódica)
+# → docs/NOTE_EVENTS_MIGRATION.sql  histórico do dashboard (sem ela, fica no navegador)
 ```
 
 ### 3. Configure as credenciais
@@ -112,7 +130,21 @@ npx serve .
 python -m http.server 5500
 ```
 
-Acesse `http://localhost:5500` e faça login com Google.
+Acesse `http://localhost:5500` e faça login com Google. Também dá para usar `npm run serve` (porta 4173).
+
+### Testes
+
+```bash
+npm install
+npx playwright install chromium
+npm test            # unitários (node --test) + E2E (Playwright, desktop e mobile)
+npm run test:unit   # só os unitários
+npm run test:e2e    # só os E2E
+```
+
+Os E2E não precisam de credenciais nem de rede: o `supabase-js` do CDN é trocado por um mock com banco em localStorage (`tests/e2e/mocks/supabase-mock.js`) e jsPDF/html2canvas vêm do `node_modules`. O GitHub Actions roda tudo em cada PR (`.github/workflows/tests.yml`).
+
+Ao criar ou remover arquivos em `js/` ou `css/`, rode `npm run build:sw` para atualizar a lista de precache do service worker (o deploy do Netlify roda o mesmo script e gera a versão do cache).
 
 ### 7. Deploy no Netlify (opcional)
 
@@ -135,8 +167,11 @@ Configure as variáveis de ambiente no Netlify para push notifications:
 ├── mindmap.html            ← App de mapa mental (canvas SVG)
 ├── docs.html               ← Documentação colaborativa (rich text + TOC)
 ├── login.html              ← Login Google OAuth
-├── sw.js                   ← Service Worker (push + cache)
-├── css/                    ← 10 arquivos CSS organizados
+├── offline.html            ← Página offline do PWA
+├── manifest.webmanifest    ← Manifest do PWA
+├── sw.js                   ← Service Worker (push + cache offline)
+├── icons/                  ← Ícones e telas de abertura do PWA
+├── css/                    ← Arquivos CSS organizados
 │   ├── variables.css       ← Temas e variáveis CSS
 │   ├── base.css            ← Reset e estilos globais
 │   ├── layout.css          ← Header, colunas, kanban
@@ -145,8 +180,12 @@ Configure as variáveis de ambiente no Netlify para push notifications:
 │   ├── modal.css           ← Modais e overlays
 │   ├── login.css           ← Tela de login
 │   ├── mindmap.css         ← Estilos do mapa mental
+│   ├── dashboard.css       ← Dashboard de produtividade
+│   ├── custom-theme.css    ← Editor de tema personalizado
+│   ├── a11y.css            ← Foco visível, sr-only, movimento reduzido
+│   ├── pwa.css             ← Aviso de offline
 │   └── responsive.css      ← Breakpoints mobile
-├── js/                     ← 15 módulos ES Module
+├── js/                     ← Módulos ES Module
 │   ├── app.js              ← Entry point e inicialização
 │   ├── state.js            ← Estado centralizado + CRUD Supabase + SWR
 │   ├── cache.js            ← Cache stale-while-revalidate (sessionStorage)
@@ -161,22 +200,47 @@ Configure as variáveis de ambiente no Netlify para push notifications:
 │   ├── push.js             ← Web Push subscription
 │   ├── docs.js             ← Documentação colaborativa (CRUD, TOC, share)
 │   ├── theme.js            ← Dark mode e seleção de temas
+│   ├── richtext.js         ← Formatação sem execCommand + histórico por editor
+│   ├── markdown-mode.js    ← Modo Markdown dos editores
+│   ├── tags-ui.js          ← Editor de tags, chips e filtro
+│   ├── undo.js             ← Desfazer/refazer global
+│   ├── realtime.js         ← Supabase Realtime (com polling de fallback)
+│   ├── storage.js          ← Upload de imagens no Supabase Storage
+│   ├── events.js           ← Histórico de movimentação (note_events)
+│   ├── dashboard.js        ← Dashboard de produtividade
+│   ├── custom-theme.js     ← Temas personalizados (color picker)
+│   ├── a11y.js             ← Acessibilidade (ARIA, foco, teclado)
+│   ├── pwa.js              ← Registro do SW, instalar, aviso offline
 │   ├── supabase.js         ← Client Supabase (URL + anon key)
-│   └── utils.js            ← Constantes, paleta de cores, helpers
+│   ├── utils.js            ← Constantes, paleta de cores, helpers
+│   └── lib/                ← Funções puras testadas no Node
+│       ├── search.js, tags.js, history.js, markdown.js
+│       ├── stats.js, colors.js, images.js
 ├── netlify/functions/
 │   └── check-reminders.mjs ← Cron (1h) para push reminders
+├── scripts/
+│   ├── build-sw.mjs            ← Versão e precache do service worker (deploy)
+│   └── gerar_icones_pwa.py     ← Gera os ícones do PWA a partir do favicon
+├── tests/
+│   ├── e2e/                    ← Playwright (+ mock do Supabase)
+│   ├── unit/                   ← node --test
+│   └── server.mjs              ← Servidor estático local
 └── docs/
     ├── AI_CONTEXT.md           ← Contexto completo para IA
     ├── SUPABASE_SETUP.md       ← Guia de configuração
     ├── MODULARIZATION.md       ← Histórico e roadmap
     ├── FRIENDS_MIGRATION.sql   ← SQL do sistema de amigos
     ├── MINDMAP_MIGRATION.sql   ← SQL da tabela mindmaps
-    └── DOCS_MIGRATION.sql      ← SQL da documentação colaborativa
+    ├── DOCS_MIGRATION.sql      ← SQL da documentação colaborativa
+    ├── TAGS_MIGRATION.sql      ← Coluna notes.tags
+    ├── STORAGE_MIGRATION.sql   ← Bucket note-images e policies
+    ├── REALTIME_MIGRATION.sql  ← Publicação do Realtime
+    └── NOTE_EVENTS_MIGRATION.sql ← Histórico do dashboard
 ```
 
 ## 🔒 Segurança
 
-- **Row Level Security (RLS)** em todas as 9 tabelas
+- **Row Level Security (RLS)** em todas as tabelas (inclusive `note_events` e o bucket `note-images`)
 - **Políticas granulares** por operação (SELECT, INSERT, UPDATE, DELETE)
 - **Headers HTTP** de segurança (X-Frame-Options, CSP, etc.)
 - **ON DELETE CASCADE** — dados removidos ao deletar conta
