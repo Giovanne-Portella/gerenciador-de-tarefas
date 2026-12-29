@@ -36,6 +36,7 @@ import {
 import { initPushNotifications } from './push.js';
 import { registerFriendsGlobals, ensureProfile } from './friends.js';
 import { setupTagEditor } from './tags-ui.js';
+import { startRealtime, resubscribe as resubscribeRealtime } from './realtime.js';
 
 /* =========================================
    Registrar funções globais para HTML onclick
@@ -300,6 +301,7 @@ function setupPullToRefresh() {
                 await loadState();
                 renderColumns();
                 updateStats();
+                resubscribeRealtime();
                 shownReminders.clear();
                 showToast('Notas atualizadas!', 'success');
             } catch (err) {
@@ -346,7 +348,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('stateRevalidated', () => {
         renderColumns();
         updateStats();
-        setupFilters();
+        resubscribeRealtime();
     });
 
     onAuthStateChange((event) => {
@@ -358,6 +360,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Registrar Service Worker + Push Notifications
     initPushNotifications();
 
+    // Notas compartilhadas e edições de outros dispositivos em tempo real
+    startRealtime(onRemoteNotesChange);
+
     // Verificar lembretes a cada 30s (notificação in-app)
     checkReminders();
     setInterval(checkReminders, 30000);
@@ -365,6 +370,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Pull-to-refresh no mobile
     setupPullToRefresh();
 });
+
+/**
+ * Re-renderiza quando uma nota muda em outro lugar (Realtime ou polling)
+ */
+function onRemoteNotesChange(noteId) {
+    if (state.columns.some(c => c.id === 'compartilhadas') && !document.getElementById('column-compartilhadas')) {
+        setupColumns();
+    }
+    renderColumns();
+    updateStats();
+    if (!noteId) return;
+
+    const viewModal = document.getElementById('viewModal');
+    if (state.selectedNoteForView?.id === noteId && viewModal.classList.contains('show')) {
+        if (state.notes.some(n => n.id === noteId)) viewNote(noteId);
+        else {
+            closeViewModal();
+            showToast('Esta nota não está mais disponível.', 'info');
+        }
+    }
+    if (state.selectedNoteId === noteId && document.getElementById('noteModal').classList.contains('show')) {
+        showToast('Esta nota foi alterada em outro lugar enquanto você editava. Ao salvar, sua versão substitui a outra.', 'warning');
+    }
+}
 
 /**
  * Configura avatar e dados do usuário no header

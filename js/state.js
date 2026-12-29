@@ -220,6 +220,82 @@ function markShared(note) {
 }
 
 /* =========================================
+   Mudanças remotas (Realtime / polling) — usadas por js/realtime.js
+   ========================================= */
+
+function noteFingerprint(note) {
+    return JSON.stringify([note.title, note.content, note.group, note.color, note.status, note.sharedStatus,
+        note.isSharedCompleted, note.reminderAt, note.tags]);
+}
+
+/**
+ * Aplica no estado uma linha de notes vinda do Realtime (minha ou compartilhada comigo).
+ * @returns {boolean} se algo mudou
+ */
+export function applyRemoteNote(row) {
+    if (!row?.id || !state.user) return false;
+    const idx = state.notes.findIndex(n => n.id === row.id);
+    const existing = idx >= 0 ? state.notes[idx] : null;
+    const note = mapNoteFromDb(row);
+    if (tagsColumn === false || !('tags' in row)) note.tags = existing?.tags || [];
+    if (row.user_id !== state.user.id) {
+        note.isShared = true;
+        markShared(note);
+    }
+    if (existing && noteFingerprint(existing) === noteFingerprint(note)) return false;
+    if (idx >= 0) state.notes[idx] = note;
+    else state.notes.push(note);
+    cacheInvalidate('notes', state.user.id);
+    return true;
+}
+
+/** Remove uma nota do estado (apagada pelo dono ou compartilhamento desfeito) */
+export function removeNoteLocal(noteId) {
+    const before = state.notes.length;
+    state.notes = state.notes.filter(n => n.id !== noteId);
+    if (state.notes.length === before) return false;
+    cacheInvalidate('notes', state.user.id);
+    return true;
+}
+
+/**
+ * Relê só as notas compartilhadas comigo (fallback do Realtime e ao voltar para a aba).
+ * @returns {Promise<boolean>} se algo mudou
+ */
+export async function refreshSharedNotes() {
+    if (!state.user) return false;
+    const { data: shares, error } = await supabase.from('note_shares').select('note_id').eq('user_id', state.user.id);
+    if (error) return false;
+    const ids = (shares || []).map(s => s.note_id);
+    let rows = [];
+    if (ids.length) {
+        const res = await supabase.from('notes').select('*').in('id', ids).order('created_at', { ascending: true });
+        if (res.error) return false;
+        rows = (res.data || []).filter(r => r.user_id !== state.user.id);
+    }
+    const before = state.notes.filter(n => n.isShared).map(noteFingerprint).join('|');
+    const keepTags = new Map(state.notes.filter(n => n.isShared).map(n => [n.id, n.tags]));
+    const shared = rows.map(row => {
+        const note = { ...mapNoteFromDb(row), isShared: true };
+        if (!('tags' in row)) note.tags = keepTags.get(row.id) || [];
+        markShared(note);
+        return note;
+    });
+    const after = shared.map(noteFingerprint).join('|');
+    if (before === after && shared.every(n => state.notes.some(m => m.id === n.id))) return false;
+    state.notes = [...state.notes.filter(n => !n.isShared), ...shared];
+    cacheInvalidate('notes', state.user.id);
+    return true;
+}
+
+/** Cria a coluna "Compartilhadas" se chegou a primeira nota compartilhada */
+export async function ensureSharedColumnIfNeeded() {
+    if (state.notes.some(n => n.isShared) && !state.columns.some(c => c.id === 'compartilhadas')) {
+        await ensureSharedColumn(state.user.id);
+    }
+}
+
+/* =========================================
    Seed de colunas padrão
    ========================================= */
 
