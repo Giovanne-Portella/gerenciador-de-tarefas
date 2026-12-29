@@ -5,6 +5,7 @@
 import { supabase } from './supabase.js';
 import { DEFAULT_COLUMNS } from './utils.js';
 import { cacheGet, cacheSet, cacheInvalidate } from './cache.js';
+import { seedKnownStatuses, rememberStatus, trackNoteSaved, trackNoteDeleted } from './events.js';
 
 const state = {
     notes: [],
@@ -36,7 +37,8 @@ function mapNoteFromDb(n) {
         status: n.status || 'to-do',
         tags: Array.isArray(n.tags) ? n.tags : [],
         reminderAt: n.reminder_at || null,
-        createdAt: n.created_at
+        createdAt: n.created_at,
+        updatedAt: n.updated_at || n.created_at
     };
 }
 
@@ -206,6 +208,9 @@ function _applyLoadedData(user, notes, analyses, columns) {
     for (const note of state.notes) {
         if (note.isShared) markShared(note);
     }
+
+    // Base para registrar troca de coluna (dashboard de produtividade)
+    seedKnownStatuses(state.notes);
 }
 
 /**
@@ -243,6 +248,7 @@ export function applyRemoteNote(row) {
         markShared(note);
     }
     if (existing && noteFingerprint(existing) === noteFingerprint(note)) return false;
+    rememberStatus(note);
     if (idx >= 0) state.notes[idx] = note;
     else state.notes.push(note);
     cacheInvalidate('notes', state.user.id);
@@ -440,6 +446,10 @@ export async function upsertNote(note) {
         ({ error } = await supabase.from('notes').upsert(noteToRow(note, false)));
     }
     if (!error && tagsColumn === false) writeLocalTags(note.id, note.tags);
+    if (!error) {
+        if (!note.isShared) note.updatedAt = new Date().toISOString();
+        trackNoteSaved(state.user.id, note);
+    }
     if (error) {
         console.error('Erro ao salvar nota:', error);
         const { showToast } = await import('./utils.js');
@@ -455,6 +465,7 @@ export async function removeNote(noteId) {
     else {
         cacheInvalidate('notes', state.user.id);
         if (tagsColumn === false) writeLocalTags(noteId, []);
+        trackNoteDeleted(state.user.id, noteId);
     }
 }
 

@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/editor.css" />
     <link rel="stylesheet" href="css/modal.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
     <link rel="stylesheet" href="css/responsive.css" />
 </head>
 <body>
@@ -80,6 +81,7 @@
         <div class="mobile-actions">
             <button onclick="openFriendsModal()" title="Amigos">👥</button>
             <button onclick="openAnalysisPanel()" title="Acessar Análises">📊</button>
+            <button onclick="openDashboard()" title="Produtividade">📈</button>
             <button onclick="window.location.href='mindmap.html'" title="Mapa Mental">🗺️</button>
             <button onclick="window.location.href='docs.html'" title="Documentação">📄</button>
             <button onclick="showPDFExportModal()" title="Exportar PDF">🖨️</button>
@@ -120,6 +122,7 @@
             <div class="control-group">
                 <button class="success" onclick="openCreateModal()">➕ Criar Nota</button>
                 <button class="secondary" onclick="openAnalysisPanel()">📊 Acessar Análises</button>
+                <button class="secondary" onclick="openDashboard()">📈 Produtividade</button>
                 <button class="secondary" onclick="window.location.href='mindmap.html'">🗺️ Mapa Mental</button>
                 <button class="secondary" onclick="window.location.href='docs.html'">📄 Documentação</button>
                 <button class="secondary" onclick="openFriendsModal()">👥 Amigos</button>
@@ -279,6 +282,23 @@
                 </div>
             </div>
             <div id="analysisList" class="analysis-container"></div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL: Dashboard de Produtividade ========== -->
+    <div class="modal" id="dashboardModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">📈 Produtividade</h2>
+                <button class="close-modal" onclick="closeDashboard()" type="button">&times;</button>
+            </div>
+            <div class="modal-body dash-root">
+                <div class="dash-filters">
+                    <label for="dashboardPeriod">Período</label>
+                    <select id="dashboardPeriod"></select>
+                </div>
+                <div id="dashboardContent" class="dash-content"></div>
+            </div>
         </div>
     </div>
 

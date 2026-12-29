@@ -39,6 +39,7 @@ import { setupTagEditor } from './tags-ui.js';
 import { startRealtime, resubscribe as resubscribeRealtime } from './realtime.js';
 import { setupUndoRedo } from './undo.js';
 import { registerMarkdownGlobals } from './markdown-mode.js';
+import { openDashboard, closeDashboard } from './dashboard.js';
 
 /* =========================================
    Registrar funções globais para HTML onclick
@@ -113,6 +114,10 @@ registerFriendsGlobals();
 
 // Modo Markdown dos editores
 registerMarkdownGlobals();
+
+// Dashboard de produtividade
+window.openDashboard = openDashboard;
+window.closeDashboard = closeDashboard;
 
 /* =========================================
    Gestão de Colunas
