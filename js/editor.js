@@ -4,6 +4,7 @@
    ============================================ */
 
 import { exec, insertImage as insertImageAtCursor, initRichText } from './richtext.js';
+import { imageSrcForFile } from './storage.js';
 
 const EDITOR_SELECTOR = '.rich-editor, .block-content-editor';
 
@@ -50,20 +51,11 @@ export function selectNoteColor(color) {
 }
 
 /**
- * Lê um arquivo de imagem como data URL
+ * Insere a imagem no cursor: URL do Supabase Storage ou, no fallback, base64
  */
-function readAsDataURL(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => resolve(e.target.result);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-    });
-}
-
 async function insertFileInto(editor, file) {
     if (!editor || !file) return;
-    const src = await readAsDataURL(file);
+    const src = await imageSrcForFile(file);
     insertImageAtCursor(editor, src);
 }
 

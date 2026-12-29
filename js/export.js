@@ -185,7 +185,7 @@ export async function exportNotesToPdf() {
         document.body.appendChild(tempDiv);
 
         try {
-            const canvas = await html2canvas(tempDiv, { scale: 2, logging: false });
+            const canvas = await html2canvas(tempDiv, { scale: 2, useCORS: true, logging: false });
             const imgHeight = (canvas.height * usableWidth) / canvas.width;
 
             if (y + imgHeight > pageHeight - margin) { doc.addPage(); y = margin; }

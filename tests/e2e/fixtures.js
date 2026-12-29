@@ -18,7 +18,7 @@ const CDN_FILES = {
 };
 
 // PNG 1x1 transparente, servido para as URLs públicas do Storage mockado
-const PIXEL_PNG = Buffer.from(
+export const PIXEL_PNG = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
     'base64'
 );
@@ -128,3 +128,11 @@ export async function dragAndDrop(page, sourceSelector, targetSelector) {
         fire(source, 'dragend');
     }, [sourceSelector, targetSelector]);
 }
+
+/** Uploads registrados pelo Storage mockado */
+export function readUploads(page) {
+    return page.evaluate(() => JSON.parse(localStorage.getItem('__mockuploads') || '[]'));
+}
+
+/** Data URL do PNG 1x1 (imagem "antiga" em base64) */
+export const PIXEL_DATA_URL = `data:image/png;base64,${PIXEL_PNG.toString('base64')}`;

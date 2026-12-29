@@ -6,6 +6,7 @@
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { cacheGet, cacheSet, cacheInvalidate } from './cache.js';
 import { exec, getEditorHTML, insertImage as insertImageAtCursor, initRichText } from './richtext.js';
+import { imageSrcForFile, externalizeImages, applyReplacements } from './storage.js';
 
 /* =========================================
    Estado local
@@ -339,7 +340,9 @@ async function saveDoc() {
     updateSaveStatus('Salvando...');
 
     const title = document.getElementById('currentDocTitle').value.trim() || 'Sem título';
-    const content = getEditorHTML(document.getElementById('docEditor'));
+    const editor = document.getElementById('docEditor');
+    const { html: content, replacements } = await externalizeImages(getEditorHTML(editor));
+    applyReplacements(editor, replacements);
 
     const { error } = await supabase
         .from('documents')
@@ -535,18 +538,9 @@ function insertLink() {
     if (url) fmt('createLink', url);
 }
 
-function readAsDataURL(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => resolve(e.target.result);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-    });
-}
-
 async function insertFileIntoDoc(file) {
     if (!file) return;
-    const src = await readAsDataURL(file);
+    const src = await imageSrcForFile(file);
     insertImageAtCursor(docEditor(), src);
 }
 

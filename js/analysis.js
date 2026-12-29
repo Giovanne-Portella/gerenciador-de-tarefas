@@ -5,6 +5,7 @@
 import state, { saveAnalyses, upsertAnalysis, removeAnalysis } from './state.js';
 import { generateColorPaletteHTML, showToast } from './utils.js';
 import { getEditorHTML } from './richtext.js';
+import { externalizeImages } from './storage.js';
 
 /**
  * Abre o painel de análises
@@ -214,7 +215,7 @@ export function setupAnalysisBlockDragAndDrop() {
 /**
  * Salva análise (cria ou atualiza)
  */
-export function saveAnalysis() {
+export async function saveAnalysis() {
     const title = document.getElementById('analysisTitleInput').value.trim();
     const blockElements = document.querySelectorAll('#analysisBlocksContainer .block-wrapper');
     const blocks = Array.from(blockElements).map(wrapper => ({
@@ -226,6 +227,11 @@ export function saveAnalysis() {
     if (!title || (blocks.length > 0 && blocks.every(b => !b.content.trim()))) {
         showToast('O título é obrigatório e pelo menos um bloco deve ter conteúdo.', 'warning');
         return;
+    }
+
+    // Imagens base64 (antigas ou do fallback) sobem para o Storage ao salvar
+    for (const block of blocks) {
+        block.content = (await externalizeImages(block.content)).html;
     }
 
     if (state.currentAnalysisId) {
