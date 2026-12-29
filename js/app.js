@@ -38,6 +38,7 @@ import { registerFriendsGlobals, ensureProfile } from './friends.js';
 import { setupTagEditor } from './tags-ui.js';
 import { startRealtime, resubscribe as resubscribeRealtime } from './realtime.js';
 import { setupUndoRedo } from './undo.js';
+import { registerMarkdownGlobals } from './markdown-mode.js';
 
 /* =========================================
    Registrar funções globais para HTML onclick
@@ -109,6 +110,9 @@ window.signOut = signOut;
 
 // Amigos
 registerFriendsGlobals();
+
+// Modo Markdown dos editores
+registerMarkdownGlobals();
 
 /* =========================================
    Gestão de Colunas

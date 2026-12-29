@@ -7,6 +7,7 @@ import { generateColorPaletteHTML, showToast } from './utils.js';
 import { getEditorHTML } from './richtext.js';
 import { externalizeImages } from './storage.js';
 import { recordAnalysisCreated, recordAnalysisEdited, recordAnalysisDeleted } from './undo.js';
+import { flushMarkdown } from './markdown-mode.js';
 
 /**
  * Abre o painel de análises
@@ -162,6 +163,7 @@ export function addAnalysisBlock(content = '', id = Date.now(), sideNote = '') {
             <button class="toolbar-btn" onmousedown="event.preventDefault(); window.formatAnalysisBlock(this, 'createLink', prompt('URL do link:'))" title="Criar Link">🔗</button>
             <button class="toolbar-btn danger" onclick="window.removeAnalysisBlock(this)" title="Remover Bloco">🗑️</button>
             <button class="toolbar-btn side-note-btn ${sideNoteClass}" onclick="window.openSideNoteModal(this)" title="Anotação do Bloco">💬</button>
+            <button class="toolbar-btn md-toggle" onclick="window.toggleBlockMarkdown(this)" title="Alternar entre rich text e Markdown" aria-pressed="false" type="button">MD</button>
         </div>
         <div class="block-content-editor" contenteditable="true" data-id="${id}">${content}</div>
     `;
@@ -217,6 +219,7 @@ export function setupAnalysisBlockDragAndDrop() {
  * Salva análise (cria ou atualiza)
  */
 export async function saveAnalysis() {
+    flushMarkdown(document.getElementById('analysisBlocksContainer'));
     const title = document.getElementById('analysisTitleInput').value.trim();
     const blockElements = document.querySelectorAll('#analysisBlocksContainer .block-wrapper');
     const blocks = Array.from(blockElements).map(wrapper => ({

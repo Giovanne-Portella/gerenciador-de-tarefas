@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8" /><title>Harness markdown</title></head>
+<body>
+    <div id="src"></div>
+    <script type="module">
+        import * as md from '/js/lib/markdown.js';
+        window.md = md;
+        window.toMd = (html, images = new Map()) => {
+            const el = document.getElementById('src');
+            el.innerHTML = html;
+            return md.htmlToMarkdown(el, { images });
+        };
+        window.harnessReady = true;
+    </script>
+</body>
+</html>

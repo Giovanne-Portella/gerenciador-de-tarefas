@@ -327,3 +327,106 @@ body.resizing-image {
     cursor: nwse-resize !important;
     user-select: none !important;
 }
+
+/* === MODO MARKDOWN === */
+
+.md-toggle {
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+}
+
+.md-toggle[aria-pressed="true"] {
+    background: var(--primary);
+    color: #fff;
+}
+
+/* Com o Markdown aberto, os botões de rich text ficam inativos */
+.md-active .toolbar-btn:not(.md-toggle),
+.md-active .toolbar-select,
+.md-active .text-color-wrapper,
+.md-active .drag-handle {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+.md-pane {
+    margin-bottom: var(--spacing-md);
+}
+
+.md-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--spacing-md);
+}
+
+.md-source {
+    min-height: 250px;
+    max-height: 400px;
+    margin: 0;
+    font-family: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    resize: vertical;
+}
+
+.md-preview {
+    min-height: 250px;
+    max-height: 400px;
+    overflow-y: auto;
+    padding: var(--spacing-md) var(--spacing-lg);
+    border: 1.5px dashed var(--border-light);
+    border-radius: var(--radius-md);
+    white-space: normal;
+}
+
+.dark-mode .md-preview {
+    border-color: var(--border-dark);
+}
+
+.md-preview > :first-child {
+    margin-top: 0;
+}
+
+.md-preview pre {
+    background: rgba(0, 0, 0, 0.05);
+    padding: 0.6rem 0.8rem;
+    border-radius: var(--radius-sm);
+    overflow-x: auto;
+}
+
+.dark-mode .md-preview pre {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.md-preview blockquote {
+    margin: 0.5rem 0;
+    padding-left: 0.8rem;
+    border-left: 3px solid var(--primary);
+    color: var(--text-muted-light);
+}
+
+.md-notice {
+    font-size: 0.8rem;
+    margin: 0 0 0.5rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: var(--radius-sm);
+    background: rgba(245, 158, 11, 0.12);
+    border-left: 3px solid var(--warning);
+}
+
+.block-wrapper .md-pane {
+    padding: var(--spacing-sm);
+    margin-bottom: 0;
+}
+
+@media (max-width: 768px) {
+    .md-columns {
+        grid-template-columns: 1fr;
+    }
+
+    .md-source,
+    .md-preview {
+        min-height: 160px;
+    }
+}

@@ -11,12 +11,14 @@ import { getEditorHTML } from './richtext.js';
 import { externalizeImages } from './storage.js';
 import { setEditorTags, getEditorTags, renderTagList } from './tags-ui.js';
 import { recordNoteCreated, recordNoteEdited, recordNoteMoved, recordNoteDeleted, fetchSharesForUndo } from './undo.js';
+import { flushMarkdown, discardMarkdown } from './markdown-mode.js';
 
 /**
  * Abre modal de criação de nova nota
  */
 export function openCreateModal() {
     state.selectedNoteId = null;
+    discardMarkdown(document.getElementById('modalContentEditor'));
     document.getElementById('modalTitle').textContent = 'Criar Nova Nota';
     document.getElementById('modalTitleInput').value = '';
     document.getElementById('modalContentEditor').innerHTML = '';
@@ -62,6 +64,7 @@ export function closeModal() {
  * Salva nota (cria ou atualiza)
  */
 export async function saveNote() {
+    flushMarkdown(document.getElementById('noteModal'));
     const title = document.getElementById('modalTitleInput').value;
     const group = document.getElementById('modalGroupInput').value;
     const tags = getEditorTags();
@@ -160,6 +163,7 @@ export function editNote() {
         return;
     }
     state.selectedNoteId = state.selectedNoteForView.id;
+    discardMarkdown(document.getElementById('modalContentEditor'));
     document.getElementById('modalTitle').textContent = 'Editar Nota';
     document.getElementById('modalTitleInput').value = state.selectedNoteForView.title;
     document.getElementById('modalContentEditor').innerHTML = state.selectedNoteForView.content;

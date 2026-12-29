@@ -187,6 +187,9 @@
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('createLink', prompt('URL do link:'))" title="Criar link">🔗</button>
                         <button class="toolbar-btn" onmousedown="event.preventDefault(); formatText('removeFormat')" title="Remover formatação">🚫</button>
                     </div>
+                    <div class="toolbar-group">
+                        <button class="toolbar-btn md-toggle" onclick="toggleNoteMarkdown(this)" title="Alternar entre rich text e Markdown" aria-pressed="false" type="button">MD</button>
+                    </div>
                 </div>
 
                 <input id="modalTitleInput" placeholder="Título da nota..." required type="text" />
