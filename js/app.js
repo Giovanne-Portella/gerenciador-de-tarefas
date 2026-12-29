@@ -35,6 +35,7 @@ import {
 } from './export.js';
 import { initPushNotifications } from './push.js';
 import { registerFriendsGlobals, ensureProfile } from './friends.js';
+import { setupTagEditor } from './tags-ui.js';
 
 /* =========================================
    Registrar funções globais para HTML onclick
@@ -329,6 +330,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateStats();
     setupFilters();
     setupImageToggling();
+    setupTagEditor();
 
     setupUserProfile(session);
 

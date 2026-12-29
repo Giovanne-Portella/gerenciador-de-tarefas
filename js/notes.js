@@ -9,6 +9,7 @@ import { showToast } from './utils.js';
 import { supabase } from './supabase.js';
 import { getEditorHTML } from './richtext.js';
 import { externalizeImages } from './storage.js';
+import { setEditorTags, getEditorTags, renderTagList } from './tags-ui.js';
 
 /**
  * Abre modal de criação de nova nota
@@ -19,6 +20,7 @@ export function openCreateModal() {
     document.getElementById('modalTitleInput').value = '';
     document.getElementById('modalContentEditor').innerHTML = '';
     document.getElementById('modalGroupInput').value = '';
+    setEditorTags([]);
     document.getElementById('reminderToggle').checked = false;
     document.getElementById('reminderDatetime').style.display = 'none';
     document.getElementById('reminderDatetime').value = '';
@@ -61,6 +63,7 @@ export function closeModal() {
 export async function saveNote() {
     const title = document.getElementById('modalTitleInput').value;
     const group = document.getElementById('modalGroupInput').value;
+    const tags = getEditorTags();
     const color = document.querySelector('.color-option.active')?.dataset.color || 'gray';
     const statusSelect = document.getElementById('modalStatusSelect');
     const status = statusSelect ? statusSelect.value : (state.columns[0]?.id || 'to-do');
@@ -82,6 +85,7 @@ export async function saveNote() {
             note.title = title;
             note.content = content;
             note.group = group;
+            note.tags = tags;
             note.color = color;
             note.status = status;
             note.reminderAt = reminderAt;
@@ -93,6 +97,7 @@ export async function saveNote() {
             title,
             content,
             group,
+            tags,
             color,
             status,
             reminderAt,
@@ -117,6 +122,7 @@ export function viewNote(id) {
         document.getElementById('viewModalTitle').textContent = state.selectedNoteForView.title;
         document.getElementById('viewModalContent').innerHTML = state.selectedNoteForView.content;
         document.getElementById('viewModalGroup').textContent = state.selectedNoteForView.group || 'N/A';
+        renderTagList(document.getElementById('viewModalTags'), state.selectedNoteForView.tags);
         document.getElementById('viewModalDate').textContent = new Date(state.selectedNoteForView.createdAt).toLocaleDateString();
         const sharedBadge = document.getElementById('viewSharedBadge');
         if (sharedBadge) {
@@ -154,6 +160,7 @@ export function editNote() {
     document.getElementById('modalTitleInput').value = state.selectedNoteForView.title;
     document.getElementById('modalContentEditor').innerHTML = state.selectedNoteForView.content;
     document.getElementById('modalGroupInput').value = state.selectedNoteForView.group;
+    setEditorTags(state.selectedNoteForView.tags);
     selectNoteColor(state.selectedNoteForView.color);
     populateStatusSelect(state.selectedNoteForView.status);
     // Reminder

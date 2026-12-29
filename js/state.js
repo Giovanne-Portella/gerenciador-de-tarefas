@@ -33,9 +33,54 @@ function mapNoteFromDb(n) {
         group: n.group_name || '',
         color: n.color || 'gray',
         status: n.status || 'to-do',
+        tags: Array.isArray(n.tags) ? n.tags : [],
         reminderAt: n.reminder_at || null,
         createdAt: n.created_at
     };
+}
+
+/* =========================================
+   Tags — coluna notes.tags (docs/TAGS_MIGRATION.sql)
+   Sem a coluna, as tags ficam no localStorage deste navegador
+   ========================================= */
+
+let tagsColumn = null; // null = ainda não sabemos; true/false depois da 1ª leitura ou gravação
+
+function localTagsKey() {
+    return `noteTags:${state.user?.id}`;
+}
+
+function readLocalTags() {
+    try { return JSON.parse(localStorage.getItem(localTagsKey())) || {}; } catch { return {}; }
+}
+
+function writeLocalTags(noteId, tags) {
+    const all = readLocalTags();
+    if (tags && tags.length) all[noteId] = tags;
+    else delete all[noteId];
+    try { localStorage.setItem(localTagsKey(), JSON.stringify(all)); } catch { /* storage cheio */ }
+}
+
+function isMissingColumn(error, column) {
+    return ['PGRST204', '42703'].includes(error?.code) && String(error?.message || '').includes(column);
+}
+
+/** Depois que a migração roda, as tags guardadas no navegador sobem para o banco */
+async function syncLocalTagsToDb(notes) {
+    const local = readLocalTags();
+    if (!Object.keys(local).length) return;
+    for (const note of notes) {
+        if (local[note.id] && !note.tags.length) {
+            const { error } = await supabase.from('notes').update({ tags: local[note.id] }).eq('id', note.id);
+            if (error) return;
+            note.tags = local[note.id];
+        }
+    }
+    localStorage.removeItem(localTagsKey());
+}
+
+function warnTagsFallback() {
+    console.warn('[tags] A coluna notes.tags não existe: as tags ficam só neste navegador. Rode docs/TAGS_MIGRATION.sql no Supabase.');
 }
 
 function mapAnalysisFromDb(a) {
@@ -103,8 +148,20 @@ async function _fetchAndCache(user) {
         supabase.from('columns').select('*').order('position', { ascending: true })
     ]);
 
+    // Coluna de tags: se as linhas não trazem "tags", a migração não rodou
+    if (notesRes.data?.length) {
+        tagsColumn = 'tags' in notesRes.data[0];
+        if (!tagsColumn) warnTagsFallback();
+    }
+
     // Notas compartilhadas
     let allNotes = (notesRes.data || []).map(mapNoteFromDb);
+    if (tagsColumn === false) {
+        const localTags = readLocalTags();
+        allNotes.forEach(n => { n.tags = localTags[n.id] || []; });
+    } else if (tagsColumn === true) {
+        await syncLocalTagsToDb(allNotes);
+    }
     const shares = sharesRes.data || [];
     if (shares.length > 0) {
         const sharedIds = shares.map(s => s.note_id);
@@ -273,8 +330,8 @@ export function saveAnalyses() {}
    CRUD — Operações específicas no Supabase
    ========================================= */
 
-export async function upsertNote(note) {
-    const { error } = await supabase.from('notes').upsert({
+function noteToRow(note, withTags) {
+    const row = {
         id: note.id,
         user_id: state.user.id,
         title: note.title,
@@ -284,7 +341,20 @@ export async function upsertNote(note) {
         status: note.status,
         reminder_at: note.reminderAt || null,
         created_at: note.createdAt
-    });
+    };
+    if (withTags) row.tags = note.tags || [];
+    return row;
+}
+
+export async function upsertNote(note) {
+    const withTags = tagsColumn !== false;
+    let { error } = await supabase.from('notes').upsert(noteToRow(note, withTags));
+    if (error && withTags && isMissingColumn(error, 'tags')) {
+        tagsColumn = false;
+        warnTagsFallback();
+        ({ error } = await supabase.from('notes').upsert(noteToRow(note, false)));
+    }
+    if (!error && tagsColumn === false) writeLocalTags(note.id, note.tags);
     if (error) {
         console.error('Erro ao salvar nota:', error);
         const { showToast } = await import('./utils.js');
@@ -297,7 +367,10 @@ export async function upsertNote(note) {
 export async function removeNote(noteId) {
     const { error } = await supabase.from('notes').delete().eq('id', noteId);
     if (error) console.error('Erro ao deletar nota:', error);
-    else cacheInvalidate('notes', state.user.id);
+    else {
+        cacheInvalidate('notes', state.user.id);
+        if (tagsColumn === false) writeLocalTags(noteId, []);
+    }
 }
 
 export async function upsertAnalysis(analysis) {

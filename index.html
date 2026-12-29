@@ -187,7 +187,15 @@
 
                 <input id="modalTitleInput" placeholder="Título da nota..." required type="text" />
                 <div class="rich-editor" contenteditable="true" id="modalContentEditor"></div>
-                <input id="modalGroupInput" placeholder="Grupo (opcional)" type="text" />
+                <input id="modalGroupInput" placeholder="Grupo (opcional)" type="text" aria-label="Grupo" />
+
+                <!-- Tags -->
+                <div class="tag-editor">
+                    <div class="tag-chips" id="noteTagChips"></div>
+                    <input id="noteTagInput" type="text" placeholder="Tags (Enter ou vírgula para adicionar)" autocomplete="off"
+                        role="combobox" aria-label="Adicionar tag" aria-autocomplete="list" aria-expanded="false" aria-controls="noteTagSuggestions" />
+                    <ul class="tag-suggestions" id="noteTagSuggestions" role="listbox" aria-label="Tags existentes" hidden></ul>
+                </div>
 
                 <!-- Status (coluna) -->
                 <select id="modalStatusSelect" class="form-select"></select>
@@ -244,6 +252,7 @@
                 <div id="viewModalContent" class="view-content"></div>
                 <div class="note-meta view-meta">
                     <span>Grupo: <span class="note-group" id="viewModalGroup"></span></span>
+                    <span class="note-tags" id="viewModalTags"></span>
                     <span>Criado: <span id="viewModalDate"></span></span>
                     <span id="viewSharedBadge" class="shared-badge" style="display:none">🤝 Compartilhada</span>
                 </div>

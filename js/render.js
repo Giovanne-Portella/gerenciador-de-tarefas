@@ -5,6 +5,7 @@
 import state, { saveNotes, upsertNote } from './state.js';
 import { showToast } from './utils.js';
 import { filterNotes, sortNotes, noteSearchText, SORT_OPTIONS } from './lib/search.js';
+import { renderTagList, renderTagFilterBars, clearTagFilter } from './tags-ui.js';
 
 const SORT_STORAGE_KEY = 'notesSort';
 
@@ -55,6 +56,7 @@ function generateFiltersHTML() {
         <select class="sort-filter" aria-label="Ordenar notas">${sortOptions}</select>
         <button type="button" class="secondary clear-filters" hidden>Limpar filtros</button>
         <span class="filter-summary" role="status" aria-live="polite"></span>
+        <div class="tag-filter-bar" role="group" aria-label="Filtrar por tags" hidden></div>
     `;
 }
 
@@ -104,10 +106,11 @@ export function setupFilters() {
             container.querySelector('.keyword-filter').value = '';
             container.querySelector('.group-filter').value = '';
             container.querySelector('.status-filter').value = '';
-            container.dispatchEvent(new CustomEvent('filters-cleared', { bubbles: true }));
+            clearTagFilter();
             renderColumns();
         });
     });
+    window.addEventListener('tagFilterChanged', renderColumns);
 }
 
 /* Texto pesquisável por nota, recalculado só quando a nota muda */
@@ -222,6 +225,14 @@ export function createNoteCard(note) {
     noteContent.innerHTML = note.content;
     card.appendChild(noteContent);
 
+    // Tags (clicar filtra por elas)
+    if (note.tags && note.tags.length) {
+        const tagRow = document.createElement('div');
+        tagRow.className = 'note-tags';
+        renderTagList(tagRow, note.tags, { clickable: true });
+        card.appendChild(tagRow);
+    }
+
     // Meta
     const noteMeta = document.createElement('div');
     noteMeta.className = 'note-meta';
@@ -257,6 +268,7 @@ export function renderColumns() {
     refreshSelectOptions('.status-filter', 'Todas as colunas',
         [...state.columns].sort((a, b) => a.position - b.position).map(c => ({ value: c.id, label: c.title })));
 
+    renderTagFilterBars();
     const criteria = getFilterCriteria();
 
     // Contar por coluna
