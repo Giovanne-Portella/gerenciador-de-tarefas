@@ -7,6 +7,7 @@ import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { cacheGet, cacheSet, cacheInvalidate } from './cache.js';
 import { exec, getEditorHTML, insertImage as insertImageAtCursor, initRichText } from './richtext.js';
 import { imageSrcForFile, externalizeImages, applyReplacements } from './storage.js';
+import { initTheme } from './theme.js';
 
 /* =========================================
    Estado local
@@ -75,74 +76,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('appLoading').style.display = 'none';
     document.getElementById('appContent').style.display = 'flex';
 });
-
-/* =========================================
-   Tema (replicado para standalone)
-   ========================================= */
-
-function initTheme() {
-    const darkModeToggle = document.getElementById('darkModeToggle');
-    const themeSelector = document.getElementById('themeSelector');
-
-    darkModeToggle.addEventListener('click', () => {
-        if (window.innerWidth <= 768) {
-            openThemeMobileModal();
-        } else {
-            document.body.classList.toggle('dark-mode');
-            localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
-        }
-    });
-
-    themeSelector.addEventListener('change', (e) => {
-        document.body.className = document.body.className.replace(/theme-\w+/g, '').trim();
-        if (e.target.value) document.body.classList.add(e.target.value);
-        localStorage.setItem('selectedTheme', e.target.value);
-    });
-
-    const savedTheme = localStorage.getItem('selectedTheme');
-    if (savedTheme) themeSelector.value = savedTheme;
-}
-
-function openThemeMobileModal() {
-    const modal = document.getElementById('themeMobileModal');
-    if (!modal) return;
-    updateMobileThemeState();
-    modal.classList.add('show');
-}
-
-function closeThemeMobileModal() {
-    const modal = document.getElementById('themeMobileModal');
-    if (modal) modal.classList.remove('show');
-}
-
-function setDarkMode(enabled) {
-    if (enabled) {
-        document.body.classList.add('dark-mode');
-    } else {
-        document.body.classList.remove('dark-mode');
-    }
-    localStorage.setItem('darkMode', enabled);
-    updateMobileThemeState();
-}
-
-function selectThemeMobile(theme) {
-    document.body.className = document.body.className.replace(/theme-\w+/g, '').trim();
-    if (theme) document.body.classList.add(theme);
-    localStorage.setItem('selectedTheme', theme);
-    const sel = document.getElementById('themeSelector');
-    if (sel) sel.value = theme;
-    updateMobileThemeState();
-}
-
-function updateMobileThemeState() {
-    const isDark = document.body.classList.contains('dark-mode');
-    document.getElementById('lightModeBtn')?.classList.toggle('active', !isDark);
-    document.getElementById('darkModeBtn')?.classList.toggle('active', isDark);
-    const current = localStorage.getItem('selectedTheme') || '';
-    document.querySelectorAll('.theme-option').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.theme === current);
-    });
-}
 
 /* =========================================
    Paleta de Cores
@@ -842,7 +775,3 @@ window.openShareModal = openShareModal;
 window.closeShareModal = closeShareModal;
 window.shareTo = shareTo;
 window.removeShare = removeShare;
-window.openThemeMobileModal = openThemeMobileModal;
-window.closeThemeMobileModal = closeThemeMobileModal;
-window.setDarkMode = setDarkMode;
-window.selectThemeMobile = selectThemeMobile;

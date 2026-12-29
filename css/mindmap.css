@@ -34,6 +34,8 @@ body.theme-orange { background: #fff2e6; }
 body.theme-orange.dark-mode { background: #331a00; }
 body.theme-purple { background: #ede6ff; }
 body.theme-purple.dark-mode { background: #282a36; }
+body.theme-custom { background: var(--solid-bg-light, #f5f7fa); }
+body.theme-custom.dark-mode { background: var(--solid-bg-dark, #1a1a2e); }
 
 /* ========== App Content Container ========== */
 
@@ -312,6 +314,8 @@ body.dark-mode .mm-canvas-wrapper { background: #1a1a2e; }
 .theme-orange.dark-mode .mm-canvas-wrapper { background: #331a00; }
 .theme-purple .mm-canvas-wrapper { background: #ede6ff; }
 .theme-purple.dark-mode .mm-canvas-wrapper { background: #282a36; }
+.theme-custom .mm-canvas-wrapper { background: var(--solid-bg-light, #f5f7fa); }
+.theme-custom.dark-mode .mm-canvas-wrapper { background: var(--solid-bg-dark, #1a1a2e); }
 
 #mmCanvas {
     width: 100%;

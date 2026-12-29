@@ -47,6 +47,12 @@
     --transition-smooth: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* --accent era usado (badge de compartilhada, spinner, snooze) sem definição:
+   segue a cor primária do tema, inclusive o personalizado */
+body {
+    --accent: var(--primary);
+}
+
 /* === TEMAS ALTERNATIVOS === */
 
 .theme-blue {

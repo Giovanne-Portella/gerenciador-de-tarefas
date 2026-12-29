@@ -55,6 +55,12 @@
         }
         const savedTheme = localStorage.getItem('selectedTheme');
         if (savedTheme) document.body.classList.add(savedTheme);
+        if (savedTheme === 'theme-custom' && localStorage.getItem('customThemeCSS')) {
+            const style = document.createElement('style');
+            style.id = 'customThemeStyle';
+            style.textContent = localStorage.getItem('customThemeCSS');
+            document.head.appendChild(style);
+        }
 
         // Detecta login concluído (redirect OAuth ou login externo)
         supabase.auth.onAuthStateChange((event, session) => {

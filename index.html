@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="css/editor.css" />
     <link rel="stylesheet" href="css/modal.css" />
     <link rel="stylesheet" href="css/dashboard.css" />
+    <link rel="stylesheet" href="css/custom-theme.css" />
     <link rel="stylesheet" href="css/responsive.css" />
 </head>
 <body>
@@ -29,6 +30,12 @@
         if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
         var st = localStorage.getItem('selectedTheme');
         if (st) document.body.classList.add(st);
+        if (st === 'theme-custom' && localStorage.getItem('customThemeCSS')) {
+            var cts = document.createElement('style');
+            cts.id = 'customThemeStyle';
+            cts.textContent = localStorage.getItem('customThemeCSS');
+            document.head.appendChild(cts);
+        }
     </script>
 
     <!-- ========== LOADING (enquanto verifica auth e carrega dados) ========== -->
@@ -414,6 +421,8 @@
                         <button class="theme-option" data-theme="theme-red" onclick="selectThemeMobile('theme-red')">❤️ Vermelho</button>
                         <button class="theme-option" data-theme="theme-orange" onclick="selectThemeMobile('theme-orange')">🧡 Laranja</button>
                         <button class="theme-option" data-theme="theme-purple" onclick="selectThemeMobile('theme-purple')">💜 Roxo</button>
+                        <button class="theme-option" data-theme="theme-custom" onclick="selectThemeMobile('theme-custom')">🎨 Personalizado</button>
+                        <button class="theme-option" onclick="openCustomThemeModal()">✏️ Criar ou editar</button>
                     </div>
                 </div>
             </div>
