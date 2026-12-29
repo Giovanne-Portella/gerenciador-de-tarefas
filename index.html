@@ -12,6 +12,19 @@
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="favicon.png" />
 
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#3b82f6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tarefas" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="/icons/splash-1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+
     <!-- CSS Modular -->
     <link rel="stylesheet" href="css/variables.css" />
     <link rel="stylesheet" href="css/base.css" />
@@ -22,6 +35,7 @@
     <link rel="stylesheet" href="css/dashboard.css" />
     <link rel="stylesheet" href="css/custom-theme.css" />
     <link rel="stylesheet" href="css/a11y.css" />
+    <link rel="stylesheet" href="css/pwa.css" />
     <link rel="stylesheet" href="css/responsive.css" />
 </head>
 <body>
@@ -79,6 +93,7 @@
                 </select>
                 <button class="btn-icon" id="darkModeToggle" title="Alternar modo escuro">🌙</button>
             </div>
+            <button class="btn-icon" id="installAppBtn" type="button" title="Instalar o app neste aparelho" hidden>📲</button>
             <div class="user-profile-group">
                 <img id="userAvatar" class="user-avatar" alt="Avatar" />
                 <span id="userName" class="user-name"></span>

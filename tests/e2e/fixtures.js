@@ -27,22 +27,35 @@ function isLocal(url) {
     return url.hostname === '127.0.0.1' || url.hostname === 'localhost';
 }
 
+/**
+ * Rotas para fora do localhost: CDNs viram arquivos locais, o Storage mockado
+ * devolve um PNG e o resto é bloqueado. Em page.route vale para a página; em
+ * context.route vale também para o que o service worker busca (Chromium).
+ */
+export async function routeExternal(target) {
+    await target.route(url => !isLocal(url), route => {
+        const url = route.request().url();
+        const local = CDN_FILES[url];
+        if (local) {
+            return route.fulfill({
+                path: path.join(ROOT, local),
+                contentType: 'text/javascript; charset=utf-8',
+                headers: { 'Access-Control-Allow-Origin': '*' }
+            });
+        }
+        if (new URL(url).hostname === 'mock-storage.local') {
+            return route.fulfill({ body: PIXEL_PNG, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } });
+        }
+        return route.abort();
+    });
+}
+
 export const test = base.extend({
     db: [{}, { option: true }],
     flags: [{}, { option: true }],
 
     page: async ({ page, db, flags }, use) => {
-        await page.route(url => !isLocal(url), route => {
-            const url = route.request().url();
-            const local = CDN_FILES[url];
-            if (local) {
-                return route.fulfill({ path: path.join(ROOT, local), contentType: 'text/javascript; charset=utf-8' });
-            }
-            if (new URL(url).hostname === 'mock-storage.local') {
-                return route.fulfill({ body: PIXEL_PNG, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } });
-            }
-            return route.abort();
-        });
+        await routeExternal(page);
 
         await page.addInitScript(({ db, flags }) => {
             try {

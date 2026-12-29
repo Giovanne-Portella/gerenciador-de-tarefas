@@ -10,6 +10,7 @@ import { imageSrcForFile, externalizeImages, applyReplacements } from './storage
 import { initTheme } from './theme.js';
 import { initA11y } from './a11y.js';
 import { TEXT_COLOR_NAMES } from './utils.js';
+import { initPWA } from './pwa.js';
 
 /* =========================================
    Estado local
@@ -38,6 +39,7 @@ const TEXT_COLORS = [
    ========================================= */
 
 document.addEventListener('DOMContentLoaded', async () => {
+    initPWA();
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
         window.location.href = 'login.html';

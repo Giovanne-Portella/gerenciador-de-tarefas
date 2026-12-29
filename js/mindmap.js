@@ -9,6 +9,7 @@ import { requireAuth, signOut, onAuthStateChange } from './auth.js';
 import { showToast } from './utils.js';
 import { cacheGet, cacheSet, cacheInvalidate } from './cache.js';
 import { initA11y } from './a11y.js';
+import { initPWA } from './pwa.js';
 
 /* =========================================
    Constantes
@@ -92,6 +93,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     saveStatus = document.getElementById('saveStatus');
     zoomLabel = document.getElementById('zoomLabel');
     currentMapTitle = document.getElementById('currentMapTitle');
+
+    initPWA();
 
     // Auth
     const session = await requireAuth();

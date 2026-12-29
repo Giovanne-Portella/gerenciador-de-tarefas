@@ -41,6 +41,7 @@ import { setupUndoRedo } from './undo.js';
 import { registerMarkdownGlobals } from './markdown-mode.js';
 import { openDashboard, closeDashboard } from './dashboard.js';
 import { initA11y } from './a11y.js';
+import { initPWA } from './pwa.js';
 
 /* =========================================
    Registrar funções globais para HTML onclick
@@ -329,6 +330,7 @@ function setupPullToRefresh() {
    ========================================= */
 
 document.addEventListener('DOMContentLoaded', async () => {
+    initPWA();
     const session = await requireAuth();
     if (!session) return;
 

@@ -1,6 +1,11 @@
 [build]
   publish = "."
   functions = "netlify/functions"
+  # Atualiza VERSION e PRECACHE do sw.js (cache do PWA invalida a cada deploy)
+  command = "node scripts/build-sw.mjs"
+
+[build.environment]
+  NODE_VERSION = "22"
 
 # Scheduled function — roda a cada minuto para verificar lembretes
 # Netlify suporta cron scheduling nativo
@@ -9,3 +14,14 @@
   [headers.values]
     Service-Worker-Allowed = "/"
     Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/icons/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
