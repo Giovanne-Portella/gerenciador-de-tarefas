@@ -87,7 +87,7 @@ export async function saveNote() {
             note.group = group;
             note.tags = tags;
             note.color = color;
-            note.status = status;
+            if (!note.isShared) note.status = status; // compartilhada fica em "Compartilhadas"
             note.reminderAt = reminderAt;
             await upsertNote(note);
         }

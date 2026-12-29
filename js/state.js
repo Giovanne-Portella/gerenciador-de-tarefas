@@ -28,6 +28,7 @@ export default state;
 function mapNoteFromDb(n) {
     return {
         id: n.id,
+        ownerId: n.user_id,
         title: n.title,
         content: n.content || '',
         group: n.group_name || '',
@@ -202,13 +203,20 @@ function _applyLoadedData(user, notes, analyses, columns) {
     }
 
     // Marcar notas compartilhadas
-    const doneColIds = new Set(state.columns.filter(c => c.isDone).map(c => c.id));
     for (const note of state.notes) {
-        if (note.isShared) {
-            note.isSharedCompleted = doneColIds.has(note.status);
-            note.status = 'compartilhadas';
-        }
+        if (note.isShared) markShared(note);
     }
+}
+
+/**
+ * Nota compartilhada fica na coluna "Compartilhadas" do destinatário; a coluna
+ * real (do dono) vai em sharedStatus para ser preservada ao salvar.
+ */
+function markShared(note) {
+    if (note.sharedStatus === undefined) note.sharedStatus = note.status;
+    const doneColIds = new Set(state.columns.filter(c => c.isDone).map(c => c.id));
+    note.isSharedCompleted = doneColIds.has(note.sharedStatus);
+    note.status = 'compartilhadas';
 }
 
 /* =========================================
@@ -333,12 +341,13 @@ export function saveAnalyses() {}
 function noteToRow(note, withTags) {
     const row = {
         id: note.id,
-        user_id: state.user.id,
+        // Nota compartilhada continua do dono e na coluna dele
+        user_id: note.isShared ? note.ownerId : state.user.id,
         title: note.title,
         content: note.content,
         group_name: note.group,
         color: note.color,
-        status: note.status,
+        status: note.isShared ? note.sharedStatus : note.status,
         reminder_at: note.reminderAt || null,
         created_at: note.createdAt
     };
