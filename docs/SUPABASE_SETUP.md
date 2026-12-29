@@ -229,6 +229,17 @@ Para habilitar o sistema de amigos e compartilhamento de notas, execute o script
 
 > ⚠️ Se já existem políticas SELECT/UPDATE em `notes`, pode ser necessário dropar as antigas primeiro.
 
+### 3.3 Migrações opcionais (o app funciona sem elas)
+
+Cada recurso abaixo tem fallback: sem a migração o app segue funcionando e avisa no console.
+
+| Script | O que habilita | Sem ele |
+|--------|----------------|---------|
+| `docs/TAGS_MIGRATION.sql` | Coluna `notes.tags` (sincroniza as tags entre aparelhos) | Tags ficam no localStorage do navegador e sobem quando a coluna existir |
+| `docs/STORAGE_MIGRATION.sql` | Bucket público `note-images` com policies por pasta do usuário | Imagens continuam em base64 dentro do conteúdo |
+| `docs/REALTIME_MIGRATION.sql` | `notes` e `note_shares` na publicação `supabase_realtime` | Notas compartilhadas são relidas ao voltar para a aba, a cada 5 min e no pull-to-refresh |
+| `docs/NOTE_EVENTS_MIGRATION.sql` | Tabela `note_events` (conclusões e tempo por coluna no dashboard) | Histórico fica no navegador e sobe quando a tabela existir |
+
 ---
 
 ## 4. Configurar o Projeto
