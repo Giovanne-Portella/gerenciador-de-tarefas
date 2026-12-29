@@ -121,6 +121,30 @@
     box-shadow: none;
 }
 
+/* === DESFAZER / REFAZER === */
+
+.undo-redo-group {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.undo-redo-group .btn-icon {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.btn-icon:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.btn-icon:disabled:hover {
+    background: none;
+    color: inherit;
+    border-color: var(--border-light);
+}
+
 /* === USER PROFILE === */
 
 .user-profile-group {

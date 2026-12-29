@@ -10,6 +10,7 @@ import { supabase } from './supabase.js';
 import { getEditorHTML } from './richtext.js';
 import { externalizeImages } from './storage.js';
 import { setEditorTags, getEditorTags, renderTagList } from './tags-ui.js';
+import { recordNoteCreated, recordNoteEdited, recordNoteMoved, recordNoteDeleted, fetchSharesForUndo } from './undo.js';
 
 /**
  * Abre modal de criação de nova nota
@@ -82,6 +83,7 @@ export async function saveNote() {
     if (state.selectedNoteId) {
         const note = state.notes.find(n => n.id === state.selectedNoteId);
         if (note) {
+            const before = structuredClone(note);
             note.title = title;
             note.content = content;
             note.group = group;
@@ -90,6 +92,7 @@ export async function saveNote() {
             if (!note.isShared) note.status = status; // compartilhada fica em "Compartilhadas"
             note.reminderAt = reminderAt;
             await upsertNote(note);
+            recordNoteEdited(before, note);
         }
     } else {
         const newNote = {
@@ -105,6 +108,7 @@ export async function saveNote() {
         };
         state.notes.push(newNote);
         await upsertNote(newNote);
+        recordNoteCreated(newNote);
     }
 
     saveNotes();
@@ -192,6 +196,7 @@ export function toggleComplete(id) {
     const doneColumns = state.columns.filter(c => c.isDone);
     const notDoneColumns = state.columns.filter(c => !c.isDone);
     const isDone = doneColumns.some(c => c.id === note.status);
+    const fromStatus = note.status;
 
     if (isDone && notDoneColumns.length > 0) {
         note.status = notDoneColumns[0].id;
@@ -200,6 +205,7 @@ export function toggleComplete(id) {
     }
     saveNotes();
     upsertNote(note);
+    recordNoteMoved(note, fromStatus, note.status);
     renderColumns();
 }
 
@@ -228,12 +234,14 @@ export async function deleteNote(id) {
         return;
     }
 
-    if (confirm('Tem certeza que deseja excluir esta nota? A ação não poderá ser desfeita.')) {
+    if (confirm('Tem certeza que deseja excluir esta nota?')) {
+        const shares = await fetchSharesForUndo(id);
         state.notes = state.notes.filter(n => n.id !== id);
         saveNotes();
-        removeNote(id);
+        await removeNote(id);
+        recordNoteDeleted(note, shares);
         renderColumns();
-        showToast('Nota excluída.', 'info');
+        showToast('Nota excluída. Ctrl+Z para desfazer.', 'info');
     }
 }
 

@@ -37,6 +37,7 @@ import { initPushNotifications } from './push.js';
 import { registerFriendsGlobals, ensureProfile } from './friends.js';
 import { setupTagEditor } from './tags-ui.js';
 import { startRealtime, resubscribe as resubscribeRealtime } from './realtime.js';
+import { setupUndoRedo } from './undo.js';
 
 /* =========================================
    Registrar funções globais para HTML onclick
@@ -363,6 +364,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Notas compartilhadas e edições de outros dispositivos em tempo real
     startRealtime(onRemoteNotesChange);
 
+    // Desfazer/refazer global (Ctrl+Z / Ctrl+Y)
+    setupUndoRedo();
+    window.addEventListener('undoApplied', onUndoApplied);
+
     // Verificar lembretes a cada 30s (notificação in-app)
     checkReminders();
     setInterval(checkReminders, 30000);
@@ -370,6 +375,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Pull-to-refresh no mobile
     setupPullToRefresh();
 });
+
+/**
+ * Re-renderiza depois de desfazer/refazer
+ */
+function onUndoApplied() {
+    renderColumns();
+    updateStats();
+    if (document.getElementById('analysisModal').classList.contains('show')) renderAnalysisBlocks();
+    const viewed = state.selectedNoteForView;
+    if (viewed && document.getElementById('viewModal').classList.contains('show')) {
+        if (state.notes.some(n => n.id === viewed.id)) viewNote(viewed.id);
+        else closeViewModal();
+    }
+}
 
 /**
  * Re-renderiza quando uma nota muda em outro lugar (Realtime ou polling)

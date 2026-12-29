@@ -6,6 +6,7 @@ import state, { saveAnalyses, upsertAnalysis, removeAnalysis } from './state.js'
 import { generateColorPaletteHTML, showToast } from './utils.js';
 import { getEditorHTML } from './richtext.js';
 import { externalizeImages } from './storage.js';
+import { recordAnalysisCreated, recordAnalysisEdited, recordAnalysisDeleted } from './undo.js';
 
 /**
  * Abre o painel de análises
@@ -237,9 +238,11 @@ export async function saveAnalysis() {
     if (state.currentAnalysisId) {
         const idx = state.analyses.findIndex(a => a.id === state.currentAnalysisId);
         if (idx !== -1) {
+            const before = structuredClone(state.analyses[idx]);
             state.analyses[idx].title = title;
             state.analyses[idx].blocks = blocks;
             upsertAnalysis(state.analyses[idx]);
+            recordAnalysisEdited(before, state.analyses[idx]);
         }
     } else {
         const newAnalysis = {
@@ -250,6 +253,7 @@ export async function saveAnalysis() {
         };
         state.analyses.push(newAnalysis);
         upsertAnalysis(newAnalysis);
+        recordAnalysisCreated(newAnalysis);
     }
 
     saveAnalyses();
@@ -262,9 +266,11 @@ export async function saveAnalysis() {
  */
 export function deleteAnalysis(id) {
     if (confirm('Tem certeza que deseja deletar esta análise?')) {
+        const analysis = state.analyses.find(a => a.id === id);
         state.analyses = state.analyses.filter(a => a.id !== id);
         saveAnalyses();
         removeAnalysis(id);
+        if (analysis) recordAnalysisDeleted(analysis);
         renderAnalysisBlocks();
     }
 }

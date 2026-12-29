@@ -6,6 +6,7 @@ import state, { saveNotes, upsertNote } from './state.js';
 import { showToast } from './utils.js';
 import { filterNotes, sortNotes, noteSearchText, SORT_OPTIONS } from './lib/search.js';
 import { renderTagList, renderTagFilterBars, clearTagFilter } from './tags-ui.js';
+import { recordNoteMoved } from './undo.js';
 
 const SORT_STORAGE_KEY = 'notesSort';
 
@@ -346,9 +347,11 @@ export function setupColumns() {
                     document.querySelectorAll('.column').forEach(c => c.classList.remove('drop-zone'));
                     return;
                 }
+                const fromStatus = state.notes[noteIndex].status;
                 state.notes[noteIndex].status = col.id;
                 saveNotes();
                 upsertNote(state.notes[noteIndex]);
+                recordNoteMoved(state.notes[noteIndex], fromStatus, col.id);
                 renderColumns();
             }
             document.querySelectorAll('.column').forEach(c => c.classList.remove('drop-zone'));
