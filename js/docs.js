@@ -5,6 +5,7 @@
 
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase.js';
 import { cacheGet, cacheSet, cacheInvalidate } from './cache.js';
+import { exec, getEditorHTML, insertImage as insertImageAtCursor, initRichText } from './richtext.js';
 
 /* =========================================
    Estado local
@@ -338,7 +339,7 @@ async function saveDoc() {
     updateSaveStatus('Salvando...');
 
     const title = document.getElementById('currentDocTitle').value.trim() || 'Sem título';
-    const content = document.getElementById('docEditor').innerHTML;
+    const content = getEditorHTML(document.getElementById('docEditor'));
 
     const { error } = await supabase
         .from('documents')
@@ -438,17 +439,14 @@ function setupEditor() {
         for (const item of items) {
             if (item.type.startsWith('image/')) {
                 e.preventDefault();
-                const blob = item.getAsFile();
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    editor.focus();
-                    document.execCommand('insertHTML', false, `<img src="${ev.target.result}" style="max-width:100%;" />`);
-                };
-                reader.readAsDataURL(blob);
+                insertFileIntoDoc(item.getAsFile());
                 return;
             }
         }
     });
+
+    // Formatação, atalhos (Ctrl+B/I/U) e histórico (Ctrl+Z/Ctrl+Y)
+    initRichText('.doc-editor');
 
     // Image drag resize
     setupImageResize();
@@ -509,37 +507,27 @@ function onImageUp() {
    Formatting Commands
    ========================================= */
 
+function docEditor() {
+    return document.getElementById('docEditor');
+}
+
 function fmt(command, value) {
-    document.getElementById('docEditor').focus();
-    document.execCommand(command, false, value);
+    exec(docEditor(), command, value);
 }
 
 function applyHeading(tag) {
     if (!tag) return;
-    document.getElementById('docEditor').focus();
-    document.execCommand('formatBlock', false, tag);
+    exec(docEditor(), 'formatBlock', tag);
     updateTOC();
 }
 
 function changeFontSize(size) {
     if (!size) return;
-    fmt('fontSize', '7');
-    const editor = document.getElementById('docEditor');
-    editor.querySelectorAll('font[size="7"]').forEach(el => {
-        el.removeAttribute('size');
-        el.style.fontSize = size;
-    });
+    exec(docEditor(), 'fontSize', size);
 }
 
 function applyColor(color) {
-    const editor = document.getElementById('docEditor');
-    editor.focus();
-    if (color === 'initial') {
-        const isDark = document.body.classList.contains('dark-mode');
-        document.execCommand('foreColor', false, isDark ? '#ffffff' : '#000000');
-    } else {
-        document.execCommand('foreColor', false, color);
-    }
+    exec(docEditor(), 'foreColor', color);
 }
 
 function insertLink() {
@@ -547,20 +535,30 @@ function insertLink() {
     if (url) fmt('createLink', url);
 }
 
-function insertImage(input) {
-    if (input.files && input.files[0]) {
+function readAsDataURL(file) {
+    return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onload = (e) => {
-            document.getElementById('docEditor').focus();
-            document.execCommand('insertHTML', false, `<img src="${e.target.result}" style="max-width:100%;" />`);
-        };
-        reader.readAsDataURL(input.files[0]);
-        input.value = '';
-    }
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+    });
+}
+
+async function insertFileIntoDoc(file) {
+    if (!file) return;
+    const src = await readAsDataURL(file);
+    insertImageAtCursor(docEditor(), src);
+}
+
+async function insertImage(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    await insertFileIntoDoc(file);
+    input.value = '';
 }
 
 function insertHR() {
-    fmt('insertHTML', '<hr/>');
+    fmt('insertHorizontalRule');
 }
 
 function insertCodeBlock() {
@@ -626,7 +624,7 @@ function setupAutoSave() {
     window.addEventListener('beforeunload', (e) => {
         if (hasPendingChanges && currentDocId) {
             const title = document.getElementById('currentDocTitle').value.trim() || 'Sem título';
-            const content = document.getElementById('docEditor').innerHTML;
+            const content = getEditorHTML(document.getElementById('docEditor'));
 
             // fetch keepalive para garantir que salva
             const url = `${SUPABASE_URL}/rest/v1/documents?id=eq.${encodeURIComponent(currentDocId)}`;

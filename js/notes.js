@@ -7,6 +7,7 @@ import { renderColumns, updateStats } from './render.js';
 import { selectNoteColor } from './editor.js';
 import { showToast } from './utils.js';
 import { supabase } from './supabase.js';
+import { getEditorHTML } from './richtext.js';
 
 /**
  * Abre modal de criação de nova nota
@@ -58,7 +59,7 @@ export function closeModal() {
  */
 export async function saveNote() {
     const title = document.getElementById('modalTitleInput').value;
-    const content = document.getElementById('modalContentEditor').innerHTML;
+    const content = getEditorHTML(document.getElementById('modalContentEditor'));
     const group = document.getElementById('modalGroupInput').value;
     const color = document.querySelector('.color-option.active')?.dataset.color || 'gray';
     const statusSelect = document.getElementById('modalStatusSelect');

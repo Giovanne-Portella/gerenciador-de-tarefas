@@ -4,6 +4,7 @@
 
 import state, { saveAnalyses, upsertAnalysis, removeAnalysis } from './state.js';
 import { generateColorPaletteHTML, showToast } from './utils.js';
+import { getEditorHTML } from './richtext.js';
 
 /**
  * Abre o painel de análises
@@ -218,7 +219,7 @@ export function saveAnalysis() {
     const blockElements = document.querySelectorAll('#analysisBlocksContainer .block-wrapper');
     const blocks = Array.from(blockElements).map(wrapper => ({
         id: parseInt(wrapper.querySelector('.block-content-editor').dataset.id),
-        content: wrapper.querySelector('.block-content-editor').innerHTML,
+        content: getEditorHTML(wrapper.querySelector('.block-content-editor')),
         sideNote: wrapper.dataset.sidenote || ''
     }));
 

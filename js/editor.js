@@ -1,30 +1,28 @@
 /* ============================================
    EDITOR — Rich text, formatação, cores, imagens (drag resize + Ctrl+V)
+   A formatação é feita pelo módulo richtext.js (sem document.execCommand).
    ============================================ */
 
-import state from './state.js';
+import { exec, insertImage as insertImageAtCursor, initRichText } from './richtext.js';
+
+const EDITOR_SELECTOR = '.rich-editor, .block-content-editor';
+
+function noteEditor() {
+    return document.getElementById('modalContentEditor');
+}
 
 /**
  * Aplica comando de formatação no editor de notas
  */
 export function formatText(command, value) {
-    document.getElementById('modalContentEditor').focus();
-    document.execCommand(command, false, value);
+    exec(noteEditor(), command, value);
 }
 
 /**
- * Aplica cor ao texto selecionado no editor de notas
+ * Aplica cor ao texto selecionado no editor de notas ('initial' volta à cor padrão do tema)
  */
 export function applyTextColor(command, color) {
-    const editor = document.getElementById('modalContentEditor');
-    editor.focus();
-
-    if (color === 'initial') {
-        const isDark = document.body.classList.contains('dark-mode');
-        document.execCommand('foreColor', false, isDark ? '#ffffff' : '#000000');
-    } else {
-        document.execCommand(command, false, color);
-    }
+    exec(noteEditor(), command, color);
 }
 
 /**
@@ -32,26 +30,14 @@ export function applyTextColor(command, color) {
  */
 export function formatAnalysisBlock(buttonElement, command, value = null) {
     const editor = buttonElement.closest('.block-wrapper').querySelector('.block-content-editor');
-    editor.focus();
-
-    if (command === 'foreColor' && value === 'initial') {
-        const isDark = document.body.classList.contains('dark-mode');
-        document.execCommand('foreColor', false, isDark ? '#ffffff' : '#000000');
-    } else {
-        document.execCommand(command, false, value);
-    }
+    exec(editor, command, value);
 }
 
 /**
  * Altera o tamanho do texto selecionado
  */
 export function changeTextSize(size) {
-    formatText('fontSize', '7');
-    const fontElements = document.getElementById('modalContentEditor').querySelectorAll('font[size="7"]');
-    fontElements.forEach(fontEl => {
-        fontEl.removeAttribute('size');
-        fontEl.style.fontSize = size;
-    });
+    exec(noteEditor(), 'fontSize', size);
 }
 
 /**
@@ -64,35 +50,42 @@ export function selectNoteColor(color) {
 }
 
 /**
+ * Lê um arquivo de imagem como data URL
+ */
+function readAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+    });
+}
+
+async function insertFileInto(editor, file) {
+    if (!editor || !file) return;
+    const src = await readAsDataURL(file);
+    insertImageAtCursor(editor, src);
+}
+
+/**
  * Insere imagem no editor de notas
  */
-export function insertImage(input) {
-    if (input.files && input.files[0]) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            formatText('insertImage', e.target.result);
-        };
-        reader.readAsDataURL(input.files[0]);
-    }
+export async function insertImage(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    await insertFileInto(noteEditor(), file);
+    input.value = '';
 }
 
 /**
  * Insere imagem em bloco de análise
  */
-export function insertAnalysisImage(input, blockId) {
-    if (input.files && input.files[0]) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const img = document.createElement('img');
-            img.src = e.target.result;
-            const targetEditor = document.querySelector(`.block-content-editor[data-id="${blockId}"]`);
-            if (targetEditor) {
-                targetEditor.focus();
-                document.execCommand('insertHTML', false, img.outerHTML);
-            }
-        };
-        reader.readAsDataURL(input.files[0]);
-    }
+export async function insertAnalysisImage(input, blockId) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const targetEditor = document.querySelector(`.block-content-editor[data-id="${blockId}"]`);
+    await insertFileInto(targetEditor, file);
+    input.value = '';
 }
 
 /* =========================================
@@ -105,7 +98,7 @@ let resizeStartWidth = 0;
 
 function onImageMouseDown(e) {
     if (e.target.tagName !== 'IMG') return;
-    if (!e.target.closest('.rich-editor, .block-content-editor')) return;
+    if (!e.target.closest(EDITOR_SELECTOR)) return;
 
     e.preventDefault();
     resizingImage = e.target;
@@ -145,7 +138,7 @@ function onImageMouseUp() {
    ========================================= */
 
 function onEditorPaste(e) {
-    const editor = e.target.closest('.rich-editor, .block-content-editor');
+    const editor = e.target.closest?.(EDITOR_SELECTOR);
     if (!editor) return;
 
     const items = e.clipboardData?.items;
@@ -154,22 +147,18 @@ function onEditorPaste(e) {
     for (const item of items) {
         if (item.type.startsWith('image/')) {
             e.preventDefault();
-            const blob = item.getAsFile();
-            const reader = new FileReader();
-            reader.onload = function(ev) {
-                editor.focus();
-                document.execCommand('insertHTML', false, `<img src="${ev.target.result}" style="max-width:100%;" />`);
-            };
-            reader.readAsDataURL(blob);
+            insertFileInto(editor, item.getAsFile());
             return;
         }
     }
 }
 
 /**
- * Configura listeners para imagens (drag resize + paste)
+ * Configura os editores: formatação/atalhos/histórico, resize de imagem e paste
  */
 export function setupImageToggling() {
+    initRichText(EDITOR_SELECTOR);
+
     // Drag resize: mousedown on images
     document.body.addEventListener('mousedown', onImageMouseDown);
     document.body.addEventListener('touchstart', onImageMouseDown, { passive: false });
